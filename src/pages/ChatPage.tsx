@@ -33,7 +33,10 @@ export function ChatPage() {
   const [sending, setSending] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), [messages, sending])
+  // Braces matter: scrollIntoView returns a Promise in newer browsers, and React would call it as a cleanup and crash.
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, sending])
 
   const context = useMemo(() => {
     const catName = (id: string | null) => categories.find((c) => c.id === id)?.name ?? 'Uncategorized'
