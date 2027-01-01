@@ -7,7 +7,7 @@ import { Input } from '../ui/Input'
 import { useSplitBills } from '../../hooks/useSplitBills'
 import { useAuth } from '../../hooks/useAuth'
 import { billTotal, billBalances, settle, itemShares, findSelf, personPosition, paymentDelta } from '../../utils/split'
-import { formatINR } from '../../utils/format'
+import { formatINR, toLocalDatetimeString } from '../../utils/format'
 import type { SplitBill, SplitPerson, SplitItem, SplitMode, SplitPayment } from '../../types'
 
 interface SplitBillModalProps {
@@ -32,7 +32,7 @@ function emptyItem(peopleIds: string[] = []): SplitItem {
 }
 
 function todayStr(): string {
-  return new Date().toISOString().slice(0, 10)
+  return toLocalDatetimeString(new Date()).slice(0, 10)
 }
 
 export function BillSummary({

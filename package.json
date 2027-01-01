@@ -11,15 +11,16 @@
     "test:split": "tsx scripts/test-split-math.ts",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "tsx scripts/test-chat.ts && tsx scripts/test-widget-access.ts && tsx scripts/test-quick-add.ts && tsx scripts/test-split-math.ts && tsx scripts/test-payment-notify.ts && tsx scripts/test-report-handlers.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",
-    "nodemailer": "^9.0.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "framer-motion": "^12.40.0",
     "lucide-react": "^1.21.0",
+    "nodemailer": "^9.0.1",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-hot-toast": "^2.6.0",
@@ -34,7 +35,6 @@
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "@types/react-router-dom": "^5.3.3",
     "@vitejs/plugin-react": "^6.0.1",
     "dotenv": "^17.4.2",
     "eslint": "^10.3.0",

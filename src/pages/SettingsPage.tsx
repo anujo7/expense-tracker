@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { LoadError } from '../components/ui/LoadError'
 import { LogOut } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { CategoryManager } from '../components/categories/CategoryManager'
@@ -6,7 +6,6 @@ import { BudgetSettings } from '../components/budget/BudgetSettings'
 import { Button } from '../components/ui/Button'
 import { useAuth } from '../hooks/useAuth'
 import { useExpenses } from '../hooks/useExpenses'
-import { getCurrentMonth } from '../utils/format'
 import { startOfMonth, endOfMonth } from 'date-fns'
 
 export function SettingsPage() {
@@ -16,12 +15,12 @@ export function SettingsPage() {
   const monthStart = startOfMonth(now).toISOString()
   const monthEnd = endOfMonth(now).toISOString()
 
-  const { expenses } = useExpenses({
+  const { expenses, loadError } = useExpenses({
     startDate: monthStart,
     endDate: monthEnd,
   })
 
-  const currentMonthExpenses = useMemo(() => expenses, [expenses])
+  if (loadError) return <LoadError />
 
   return (
     <motion.div
@@ -34,7 +33,7 @@ export function SettingsPage() {
         Settings
       </h1>
 
-      <BudgetSettings expenses={currentMonthExpenses} />
+      <BudgetSettings expenses={expenses} />
 
       <CategoryManager />
 

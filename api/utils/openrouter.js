@@ -21,12 +21,12 @@ export async function chatCompletion(messages, { maxTokens = 1000, timeoutMs = 1
         model: OPENROUTER_MODEL,
         messages,
         max_tokens: maxTokens,
-        temperature: 0.7,
+        temperature: 0.2,
       }),
     })
 
     if (!res.ok) {
-      console.error('OpenRouter error:', await res.text())
+      console.error('OpenRouter error:', res.status)
       return null
     }
 

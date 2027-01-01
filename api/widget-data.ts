@@ -20,20 +20,7 @@ function getDayRange(daysAgo: number) {
   return { start, end }
 }
 
-function formatINR(amount: number): string {
-  const abs = Math.abs(amount)
-  const [intPart, decPart] = abs.toFixed(2).split('.')
-  let formatted: string
-  if (intPart.length <= 3) {
-    formatted = intPart
-  } else {
-    const last3 = intPart.slice(-3)
-    const remaining = intPart.slice(0, -3)
-    formatted = `${remaining.replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${last3}`
-  }
-  const result = `₹${formatted}.${decPart}`
-  return amount < 0 ? `-${result}` : result
-}
+const formatINR = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format
 
 export default async function handler(
   req: { method?: string; headers?: Record<string, string | string[] | undefined>; url?: string },
@@ -42,6 +29,7 @@ export default async function handler(
     setHeader: (name: string, value: string) => void
   }
 ) {
+  res.setHeader('Cache-Control', 'private, no-store')
   const authHeader = (req.headers?.['authorization'] || req.headers?.['Authorization'] || '') as string
   const token = authHeader.replace('Bearer ', '')
 
@@ -59,6 +47,11 @@ export default async function handler(
     return res.status(400).json({ error: 'email param required' })
   }
 
+  const owner = process.env.WIDGET_EMAIL || process.env.QUICK_ADD_EMAIL
+  if (!owner || owner.toLowerCase() !== email.toLowerCase()) {
+    return res.status(403).json({ error: 'Widget account unavailable' })
+  }
+
   const supabase = createClient(supabaseUrl, supabaseServiceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   })
@@ -68,7 +61,7 @@ export default async function handler(
     return res.status(500).json({ error: 'Failed to fetch users' })
   }
 
-  const user = users.users.find(u => u.email === email)
+  const user = users.users.find(u => u.email?.toLowerCase() === owner.toLowerCase())
   if (!user) {
     return res.status(404).json({ error: 'User not found' })
   }
@@ -109,6 +102,9 @@ export default async function handler(
       .maybeSingle(),
   ])
 
+  if ([todayRes, yesterdayRes, monthRes, budgetRes].some(result => result.error)) {
+    return res.status(502).json({ error: 'Could not load widget totals' })
+  }
   const todayExpenses = (todayRes.data || []) as { amount: number; category: { name: string } | null }[]
   const todayTotal = todayExpenses.reduce((s, e) => s + e.amount, 0)
   const yesterdayTotal = (yesterdayRes.data || []).reduce((s: number, e: { amount: number }) => s + e.amount, 0)
@@ -130,8 +126,6 @@ export default async function handler(
   const topCategory = catMap.size > 0
     ? Array.from(catMap.entries()).sort((a, b) => b[1] - a[1])[0][0]
     : null
-
-  res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')
 
   return res.status(200).json({
     today: { total: todayTotal, formatted: formatINR(todayTotal), transactions: todayExpenses.length, topCategory },

@@ -1,5 +1,4 @@
-import * as icons from 'lucide-react'
-import type { LucideProps } from 'lucide-react'
+import { categoryIcons } from '../../utils/constants'
 
 interface CategoryIconProps {
   icon: string
@@ -8,16 +7,10 @@ interface CategoryIconProps {
   className?: string
 }
 
-function toPascalCase(str: string): string {
-  return str
-    .split('-')
-    .map(s => s.charAt(0).toUpperCase() + s.slice(1))
-    .join('')
-}
-
 export function CategoryIcon({ icon, color, size = 20, className = '' }: CategoryIconProps) {
-  const pascalName = toPascalCase(icon) as keyof typeof icons
-  const IconComponent = icons[pascalName] as React.FC<LucideProps> | undefined
+  const IconComponent = Object.hasOwn(categoryIcons, icon)
+    ? categoryIcons[icon as keyof typeof categoryIcons]
+    : categoryIcons.tag
 
   return (
     <div
@@ -28,11 +21,7 @@ export function CategoryIcon({ icon, color, size = 20, className = '' }: Categor
         height: size + 16,
       }}
     >
-      {IconComponent ? (
-        <IconComponent size={size} style={{ color }} />
-      ) : (
-        <icons.Tag size={size} style={{ color }} />
-      )}
+      <IconComponent size={size} style={{ color }} />
     </div>
   )
 }

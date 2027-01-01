@@ -1,9 +1,9 @@
+import { LoadError } from '../components/ui/LoadError'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CalendarDays, TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { SpentCard } from '../components/dashboard/SpentCard'
-import { InsightCard } from '../components/dashboard/InsightCard'
 import { BudgetCard } from '../components/dashboard/BudgetCard'
 import { ExpenseList } from '../components/expenses/ExpenseList'
 import { CardSkeleton, ListSkeleton } from '../components/ui/Skeleton'
@@ -19,6 +19,7 @@ import {
   endOfDay,
   subMonths,
   getDate,
+  format,
 } from 'date-fns'
 
 export function DashboardPage() {
@@ -26,17 +27,17 @@ export function DashboardPage() {
   const monthStart = startOfMonth(now).toISOString()
   const monthEnd = endOfMonth(now).toISOString()
 
-  const { expenses, loading: expLoading, refetch } = useExpenses({
+  const { expenses, loadError, loading: expLoading, refetch } = useExpenses({
     startDate: monthStart,
     endDate: monthEnd,
   })
   const lastMonthStart = startOfMonth(subMonths(now, 1)).toISOString()
   const lastMonthEnd = endOfMonth(subMonths(now, 1)).toISOString()
-  const { expenses: lastMonthExpenses, loading: lastMonthLoading } = useExpenses({
+  const { expenses: lastMonthExpenses, loadError: lastFailed, loading: lastMonthLoading } = useExpenses({
     startDate: lastMonthStart,
     endDate: lastMonthEnd,
   })
-  const { budget, loading: budgetLoading } = useBudgets(getCurrentMonth())
+  const { budget, loadError: budgetFailed, loading: budgetLoading } = useBudgets(getCurrentMonth())
 
   const totalThisMonth = useMemo(
     () => expenses.reduce((sum, e) => sum + e.amount, 0),
@@ -51,13 +52,13 @@ export function DashboardPage() {
   const totalThisWeek = useMemo(() => {
     const weekStart = startOfWeek(now, { weekStartsOn: 1 })
     const weekEnd = endOfWeek(now, { weekStartsOn: 1 })
-    return expenses
+    return [...lastMonthExpenses, ...expenses]
       .filter(e => {
         const d = new Date(e.expense_date)
         return d >= weekStart && d <= weekEnd
       })
       .reduce((sum, e) => sum + e.amount, 0)
-  }, [expenses, now])
+  }, [expenses, lastMonthExpenses, now])
 
   const totalToday = useMemo(() => {
     const dayStart = startOfDay(now)
@@ -83,70 +84,52 @@ export function DashboardPage() {
   const recentExpenses = expenses.slice(0, 15)
   const loading = expLoading || budgetLoading || lastMonthLoading
 
+  if (loadError || lastFailed || budgetFailed) return <LoadError />
+
   return (
     <motion.div
-      className="p-4 sm:p-8 max-w-2xl mx-auto space-y-6"
+      className="p-4 pb-12 sm:p-8 sm:pb-24 max-w-2xl mx-auto space-y-6"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.4 }}
     >
-      <div className="sm:hidden">
-        <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white/90 to-white/50">
-          Dashboard
-        </h1>
-      </div>
+      <header>
+        <h1 className="text-2xl font-bold text-white">Dashboard</h1>
+        <p className="text-sm text-slate-400">{format(now, 'MMMM yyyy')}</p>
+      </header>
 
       {loading ? (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <CardSkeleton />
-          <div className="grid grid-cols-2 gap-4">
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <CardSkeleton />
             <CardSkeleton />
           </div>
         </div>
       ) : (
-        <>
+        <section aria-label="Spending overview" className="space-y-3">
           <BudgetCard spent={totalThisMonth} budget={budget?.total_budget || 0} />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <SpentCard total={totalToday} label="Today" />
-            <SpentCard total={totalThisWeek} label="This Week" />
-            <div className="col-span-2">
-              <SpentCard total={totalThisMonth} label="This Month" prominent />
-            </div>
+            <SpentCard total={totalThisWeek} label="This week" />
+            <SpentCard total={avgDailySpend} label="Daily average" />
+            <SpentCard total={totalLastMonth} label="Last month" change={momChange} />
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <InsightCard
-              value={avgDailySpend}
-              label="Avg/day"
-              icon={<CalendarDays size={16} />}
-            />
-            <InsightCard
-              value={totalLastMonth}
-              label="Last month"
-              change={momChange}
-              icon={momChange !== undefined && momChange >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
-            />
-          </div>
-        </>
+        </section>
       )}
 
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-base font-semibold text-white/80">Recent Expenses</h2>
+      <section aria-labelledby="recent-heading">
+        <div className="flex items-center justify-between mb-2">
+          <h2 id="recent-heading" className="text-base font-semibold text-slate-100">Recent expenses</h2>
           <Link
             to="/expenses"
-            className="flex items-center gap-1 text-xs text-violet-400 hover:text-violet-300 transition-colors"
+            className="flex items-center gap-1 py-2 text-sm font-medium text-teal-300 hover:text-teal-200 transition-colors"
           >
-            View all <ArrowRight size={14} />
+            View all <ArrowRight size={14} aria-hidden />
           </Link>
         </div>
         {loading ? <ListSkeleton /> : <ExpenseList expenses={recentExpenses} onUpdate={refetch} />}
-      </div>
+      </section>
     </motion.div>
   )
 }

@@ -201,6 +201,21 @@ export function paymentDelta(typed: string, max: number, already = 0): number {
   return value - already
 }
 
+// An undone or reduced payment has to come back out of the expenses it created.
+// Takes `amount` off `rows` (newest first): null means delete that expense.
+export function reduceExpenses(rows: { id: string; amount: number }[], amount: number): { id: string; amount: number | null }[] {
+  let left = Math.round(amount * 100)
+  const changes: { id: string; amount: number | null }[] = []
+  for (const row of rows) {
+    if (left <= 0) break
+    const paise = Math.round(row.amount * 100)
+    const take = Math.min(left, paise)
+    left -= take
+    changes.push({ id: row.id, amount: take === paise ? null : (paise - take) / 100 })
+  }
+  return changes
+}
+
 // People are matched across bills by email, or name when they have none,
 // because person ids are only unique within a bill.
 const keyOf = (p: SplitPerson) => p.email?.trim().toLowerCase() || p.name.trim().toLowerCase()

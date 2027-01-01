@@ -1,3 +1,4 @@
+import { LoadError } from '../components/ui/LoadError'
 import { useState, useMemo } from 'react'
 import {
   startOfWeek,
@@ -9,7 +10,7 @@ import {
   eachDayOfInterval,
   eachMonthOfInterval,
   format,
-  isSameDay,
+
 } from 'date-fns'
 import { motion } from 'framer-motion'
 import { SpentCard } from '../components/dashboard/SpentCard'
@@ -41,7 +42,7 @@ export function SummaryPage() {
   const [range, setRange] = useState<TimeRange>('month')
   const { start, end } = getDateRange(range)
 
-  const { expenses, loading } = useExpenses({
+  const { expenses, loadError, loading } = useExpenses({
     startDate: start.toISOString(),
     endDate: end.toISOString(),
   })
@@ -52,15 +53,15 @@ export function SummaryPage() {
   )
 
   const categoryData = useMemo(() => {
-    const map = new Map<string, { category: Category; amount: number }>()
+    const map = new Map<string, { category: Pick<Category, 'id' | 'name' | 'color' | 'icon'>; amount: number }>()
     for (const e of expenses) {
-      if (!e.category) continue
-      const key = e.category.id
+      const category = e.category ?? { id: 'other', name: 'Uncategorized', color: '#94a3b8', icon: 'tag' }
+      const key = category.id
       const existing = map.get(key)
       if (existing) {
         existing.amount += e.amount
       } else {
-        map.set(key, { category: e.category, amount: e.amount })
+        map.set(key, { category, amount: e.amount })
       }
     }
     const items = Array.from(map.values()).sort((a, b) => b.amount - a.amount)
@@ -70,31 +71,21 @@ export function SummaryPage() {
     }))
   }, [expenses, total])
 
-  const chartData = useMemo(() => {
-    if (range === 'year') {
-      const months = eachMonthOfInterval({ start, end })
-      return months.map(m => {
-        const monthExpenses = expenses.filter(
-          e => format(new Date(e.expense_date), 'yyyy-MM') === format(m, 'yyyy-MM')
-        )
-        return {
-          label: format(m, 'MMM'),
-          amount: monthExpenses.reduce((sum, e) => sum + e.amount, 0),
-        }
-      })
-    }
-
-    const days = eachDayOfInterval({ start, end })
-    return days.map(d => {
-      const dayExpenses = expenses.filter(e => isSameDay(new Date(e.expense_date), d))
-      return {
-        label: range === 'week' ? format(d, 'EEE') : format(d, 'd'),
-        amount: dayExpenses.reduce((sum, e) => sum + e.amount, 0),
-      }
-    })
-  }, [expenses, range, start, end])
+  const intervals = range === 'year' ? eachMonthOfInterval({ start, end }) : eachDayOfInterval({ start, end })
+  const key = range === 'year' ? 'yyyy-MM' : 'yyyy-MM-dd'
+  const amounts = new Map<string, number>()
+  for (const expense of expenses) {
+    const period = format(new Date(expense.expense_date), key)
+    amounts.set(period, (amounts.get(period) ?? 0) + Math.round(expense.amount * 100))
+  }
+  const chartData = intervals.map(date => ({
+    label: format(date, range === 'year' ? 'MMM' : range === 'week' ? 'EEE' : 'd'),
+    amount: (amounts.get(format(date, key)) ?? 0) / 100,
+  }))
 
   const rangeLabel = range === 'week' ? 'This Week' : range === 'month' ? 'This Month' : 'This Year'
+
+  if (loadError) return <LoadError />
 
   return (
     <motion.div
@@ -107,7 +98,7 @@ export function SummaryPage() {
         Spending Summary
       </h1>
 
-      <div className="flex backdrop-blur-xl bg-white/[0.03] border border-white/[0.06] rounded-xl p-1">
+      <div className="flex bg-dark-card border border-dark-border rounded-xl p-1">
         {tabs.map(tab => (
           <button
             key={tab.key}
@@ -131,27 +122,27 @@ export function SummaryPage() {
         </div>
       ) : (
         <>
-          <SpentCard total={total} label={rangeLabel} />
+          <SpentCard total={total} label={rangeLabel} prominent />
 
           <motion.div
-            className="backdrop-blur-xl bg-white/[0.03] border border-white/[0.06] rounded-2xl p-5"
+            className="bg-dark-card border border-dark-border rounded-2xl p-5"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.1 }}
           >
-            <h3 className="text-sm font-medium text-white/40 mb-4">
+            <h3 className="text-sm font-medium text-slate-300 mb-4">
               {range === 'year' ? 'Monthly Trend' : 'Daily Spending'}
             </h3>
             <SpendingChart data={chartData} />
           </motion.div>
 
           <motion.div
-            className="backdrop-blur-xl bg-white/[0.03] border border-white/[0.06] rounded-2xl p-5"
+            className="bg-dark-card border border-dark-border rounded-2xl p-5"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.2 }}
           >
-            <h3 className="text-sm font-medium text-white/40 mb-4">Category Breakdown</h3>
+            <h3 className="text-sm font-medium text-slate-300 mb-4">Category Breakdown</h3>
             <CategoryBreakdown data={categoryData} />
           </motion.div>
         </>

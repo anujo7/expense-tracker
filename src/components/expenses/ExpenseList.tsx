@@ -7,7 +7,7 @@ import { CategoryIcon } from '../ui/CategoryIcon'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { EmptyState } from '../ui/EmptyState'
 import { ExpenseModal } from './ExpenseModal'
-import { useExpenses } from '../../hooks/useExpenses'
+import { useExpenseActions } from '../../hooks/useExpenses'
 import { formatINR, formatTime } from '../../utils/format'
 import type { Expense } from '../../types'
 
@@ -25,11 +25,11 @@ function SwipeableRow({ expense, index, onEdit, onDelete }: {
   return (
     <div className="relative overflow-hidden rounded-xl">
       <div className="absolute inset-y-0 right-0 flex items-center justify-center w-20 bg-red-500/20 sm:hidden">
-        <Trash2 size={18} className="text-red-400" />
+        <Trash2 size={18} className="text-red-300" aria-hidden />
       </div>
 
       <motion.div
-        className="flex items-center gap-3 p-3.5 backdrop-blur-xl bg-white/[0.05] rounded-xl border border-white/[0.09] hover:bg-white/[0.07] hover:border-white/[0.13] transition-all duration-200 group relative"
+        className="flex items-center gap-2.5 sm:gap-3 p-3 sm:p-3.5 bg-dark-card rounded-xl border border-dark-border hover:bg-dark-hover transition-colors group relative"
         initial={{ opacity: 0, y: 5 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, delay: index * 0.03 }}
@@ -50,18 +50,18 @@ function SwipeableRow({ expense, index, onEdit, onDelete }: {
 
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2">
-            <span className="text-sm font-medium text-white/90 truncate">
+            <span className="text-sm font-medium text-slate-100 truncate">
               {expense.category?.name || 'Uncategorized'}
             </span>
             {expense.note && (
-              <span className="text-xs text-white/40 truncate">{expense.note}</span>
+              <span className="text-xs text-slate-400 truncate">{expense.note}</span>
             )}
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-white/40">{formatTime(expense.expense_date)}</span>
+            <span className="text-xs text-slate-400">{formatTime(expense.expense_date)}</span>
             {expense.payment_mode === 'cash'
-              ? <Banknote size={11} className="text-emerald-500/60" />
-              : <Wifi size={11} className="text-violet-500/60" />}
+              ? <Banknote size={12} className="text-teal-300" aria-label="Cash" />
+              : <Wifi size={12} className="text-violet-400" aria-label="Online" />}
           </div>
         </div>
 
@@ -69,16 +69,20 @@ function SwipeableRow({ expense, index, onEdit, onDelete }: {
           {formatINR(expense.amount)}
         </span>
 
-        <div className="flex gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+        <div className="flex -mr-1 sm:gap-1 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
           <button
+            type="button"
+            aria-label={`Edit ${expense.category?.name || 'expense'}, ${formatINR(expense.amount)}`}
             onClick={() => onEdit(expense)}
-            className="p-1.5 rounded-lg text-white/30 hover:text-white/80 hover:bg-white/[0.05] transition-all duration-200"
+            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
           >
             <Pencil size={14} />
           </button>
           <button
+            type="button"
+            aria-label={`Delete ${expense.category?.name || 'expense'}, ${formatINR(expense.amount)}`}
             onClick={() => onDelete(expense)}
-            className="p-1.5 rounded-lg text-white/30 hover:text-red-400 hover:bg-red-500/10 transition-all duration-200"
+            className="p-2 rounded-lg text-slate-400 hover:text-red-300 hover:bg-red-500/10 transition-colors"
           >
             <Trash2 size={14} />
           </button>
@@ -89,7 +93,7 @@ function SwipeableRow({ expense, index, onEdit, onDelete }: {
 }
 
 export function ExpenseList({ expenses, onUpdate }: ExpenseListProps) {
-  const { deleteExpense } = useExpenses()
+  const { deleteExpense } = useExpenseActions()
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
@@ -146,10 +150,10 @@ export function ExpenseList({ expenses, onUpdate }: ExpenseListProps) {
           return (
             <div key={dateKey}>
               <div className="flex items-center justify-between mb-2 px-1">
-                <span className="text-xs font-medium text-white/50 uppercase tracking-wide">
+                <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">
                   {getDayLabel(dateKey)}
                 </span>
-                <span className="text-xs font-medium text-white/50">
+                <span className="text-xs font-medium text-slate-400">
                   {formatINR(dayTotal)}
                 </span>
               </div>

@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
+import { MotionConfig } from 'framer-motion'
 import { AuthProvider, useAuth } from './hooks/useAuth'
 import { AppLayout } from './components/layout/AppLayout'
 import { AuthForm } from './components/auth/AuthForm'
@@ -75,22 +76,23 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <AppRoutes />
-        <Toaster
-          position="top-center"
-          toastOptions={{
-            style: {
-              background: 'rgba(255, 255, 255, 0.05)',
-              backdropFilter: 'blur(24px)',
-              color: 'rgba(255, 255, 255, 0.9)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              fontSize: '14px',
-            },
-          }}
-        />
-      </AuthProvider>
-    </BrowserRouter>
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <AuthProvider>
+          <AppRoutes />
+          <Toaster
+            position="top-center"
+            toastOptions={{
+              style: {
+                background: 'var(--color-dark-hover)',
+                color: '#f1f5f9',
+                border: '1px solid var(--color-dark-border)',
+                fontSize: '14px',
+              },
+            }}
+          />
+        </AuthProvider>
+      </BrowserRouter>
+    </MotionConfig>
   )
 }

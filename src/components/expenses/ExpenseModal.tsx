@@ -5,7 +5,7 @@ import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { CategoryIcon } from '../ui/CategoryIcon'
 import { useCategories } from '../../hooks/useCategories'
-import { useExpenses } from '../../hooks/useExpenses'
+import { useExpenseActions } from '../../hooks/useExpenses'
 import { toLocalDatetimeString } from '../../utils/format'
 import { Wifi, Banknote } from 'lucide-react'
 import type { Expense, ExpenseFormData } from '../../types'
@@ -19,7 +19,7 @@ interface ExpenseModalProps {
 
 export function ExpenseModal({ isOpen, onClose, expense, onSaved }: ExpenseModalProps) {
   const { categories } = useCategories()
-  const { addExpense, updateExpense } = useExpenses()
+  const { addExpense, updateExpense } = useExpenseActions()
   const [loading, setLoading] = useState(false)
   const [form, setForm] = useState<ExpenseFormData>({
     amount: '',

@@ -5,14 +5,12 @@ import { FAB } from '../expenses/FAB'
 
 export function AppLayout() {
   return (
-    <div className="min-h-screen bg-dark-bg relative overflow-hidden">
-      <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-violet-500/10 rounded-full mix-blend-normal blur-[128px] animate-pulse" />
-        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-indigo-500/10 rounded-full mix-blend-normal blur-[128px] animate-pulse" style={{ animationDelay: '700ms' }} />
-        <div className="absolute top-1/3 right-1/3 w-64 h-64 bg-fuchsia-500/8 rounded-full mix-blend-normal blur-[96px] animate-pulse" style={{ animationDelay: '1400ms' }} />
-      </div>
+    <div className="min-h-screen bg-dark-bg text-slate-100">
       <Sidebar />
-      <main className="sm:ml-64 pb-24 sm:pb-8 relative z-10">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:rounded-lg focus:bg-violet-600 focus:px-4 focus:py-2">
+        Skip to content
+      </a>
+      <main id="main" tabIndex={-1} className="sm:ml-64 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-8">
         <Outlet />
       </main>
       <BottomNav />

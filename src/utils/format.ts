@@ -1,21 +1,7 @@
-// Indian number formatting: 1,20,000 instead of 120,000
+const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
+
 export function formatINR(amount: number): string {
-  const isNegative = amount < 0
-  const abs = Math.abs(amount)
-  const [intPart, decPart] = abs.toFixed(2).split('.')
-
-  let formatted: string
-  if (intPart.length <= 3) {
-    formatted = intPart
-  } else {
-    const last3 = intPart.slice(-3)
-    const remaining = intPart.slice(0, -3)
-    const pairs = remaining.replace(/\B(?=(\d{2})+(?!\d))/g, ',')
-    formatted = `${pairs},${last3}`
-  }
-
-  const result = `₹${formatted}.${decPart}`
-  return isNegative ? `-${result}` : result
+  return rupees.format(amount)
 }
 
 export function formatINRCompact(amount: number): string {
@@ -40,10 +26,6 @@ export function formatTime(dateStr: string): string {
     hour: '2-digit',
     minute: '2-digit',
   })
-}
-
-export function formatDateTime(dateStr: string): string {
-  return `${formatDate(dateStr)}, ${formatTime(dateStr)}`
 }
 
 export function getCurrentMonth(): string {

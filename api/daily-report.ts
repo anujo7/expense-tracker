@@ -1,9 +1,8 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { reportHandler, unwrap, unwrapAll } from './utils/report.js'
 import { sendEmail } from './utils/email.js'
 import { generateAIInsights } from './utils/openrouter.js'
 
-const supabaseUrl = process.env.SUPABASE_URL
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 const appUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : ''
 
 function formatINR(amount: number): string {
@@ -79,7 +78,7 @@ async function getAnalytics(
   const daysIntoCurMonth = nowIST.getUTCDate()
   const monthKey = getMonthKey(now)
 
-  const [yesterdayRes, dayBeforeRes, monthRes, budgetRes] = await Promise.all([
+  const [yesterdayData, dayBeforeData, monthData, budgetData] = unwrapAll(await Promise.all([
     supabase
       .from('expenses')
       .select('amount, expense_date, category:categories(name)')
@@ -104,19 +103,19 @@ async function getAnalytics(
       .eq('user_id', userId)
       .eq('month', monthKey)
       .maybeSingle(),
-  ])
+  ]))
 
-  const yesterdayExpenses = (yesterdayRes.data || []) as unknown as Expense[]
+  const yesterdayExpenses = (yesterdayData || []) as unknown as Expense[]
   const yesterdayTotal = yesterdayExpenses.reduce((s, e) => s + e.amount, 0)
 
-  const dayBeforeTotal = (dayBeforeRes.data || []).reduce(
+  const dayBeforeTotal = (dayBeforeData || []).reduce(
     (s: number, e: { amount: number }) => s + e.amount, 0
   )
 
-  const monthExpenses = (monthRes.data || []) as { amount: number; expense_date: string }[]
+  const monthExpenses = (monthData || []) as { amount: number; expense_date: string }[]
   const monthTotal = monthExpenses.reduce((s, e) => s + e.amount, 0)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const monthBudget = ((budgetRes.data as any)?.total_budget as number) ?? null
+  const monthBudget = ((budgetData as any)?.total_budget as number) ?? null
   const dailyAvgThisMonth = daysIntoCurMonth > 0 ? monthTotal / daysIntoCurMonth : 0
   const projectedMonthEnd = dailyAvgThisMonth * new Date(now.getUTCFullYear(), now.getUTCMonth() + 1, 0).getUTCDate()
 
@@ -140,12 +139,12 @@ async function getAnalytics(
   let noSpendStreak = 0
   let underBudgetStreak = 0
   const thirtyDaysAgo = getDayRange(30)
-  const { data: last30 } = await supabase
+  const last30 = unwrap(await supabase
     .from('expenses')
     .select('amount, expense_date')
     .eq('user_id', userId)
     .gte('expense_date', thirtyDaysAgo.start.toISOString())
-    .lte('expense_date', yesterday.end.toISOString())
+    .lte('expense_date', yesterday.end.toISOString()))
 
   const dailyTotals = new Map<string, number>()
   for (const e of (last30 || []) as { amount: number; expense_date: string }[]) {
@@ -487,77 +486,20 @@ function buildHtml(analytics: UserAnalytics, dateLabel: string, quote: { text: s
 </html>`
 }
 
-export default async function handler(
-  _req: { method?: string },
-  res: { status: (code: number) => { json: (body: unknown) => void } }
-) {
-  if (!supabaseUrl || !supabaseServiceKey) {
-    return res.status(500).json({ error: 'Supabase credentials not configured' })
-  }
-
-  const supabase = createClient(supabaseUrl, supabaseServiceKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  })
-
-  const yesterday = getDayRange(1)
-  const yesterdayIST = toIST(yesterday.start)
-  const dateLabel = yesterdayIST.toLocaleDateString('en-IN', {
+export default reportHandler(async (supabase: SupabaseClient, userId: string, to: string) => {
+  const dateLabel = toIST(getDayRange(1).start).toLocaleDateString('en-IN', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC', // already shifted to IST manually
   })
-
-  const { data: users, error: usersError } = await supabase.auth.admin.listUsers()
-  if (usersError || !users) {
-    return res.status(500).json({ error: usersError?.message || 'Failed to fetch users' })
-  }
-
-  const testEmailOverride = process.env.TEST_EMAIL_OVERRIDE
-  const filteredUsers = testEmailOverride
-    ? users.users.filter(u => u.email === testEmailOverride)
-    : users.users
-
-  if (testEmailOverride && filteredUsers.length === 0) {
-    return res.status(404).json({ error: `No user found with email: ${testEmailOverride}` })
-  }
-
-  // Mixed shapes: a skipped user, a thrown error, or a provider result.
-  const results: { ok?: boolean; error?: unknown; [key: string]: unknown }[] = []
-  for (const user of filteredUsers) {
-    if (!user.email) {
-      results.push({ email: null, status: 'skipped', reason: 'no email' })
-      continue
-    }
-
-    try {
-      const analytics = await getAnalytics(supabase, user.id)
-      const subject = buildSubject(analytics, dateLabel)
-      const quote = pickQuote(analytics)
-      const [meme, aiInsights] = await Promise.all([
-        fetchMeme(analytics),
-        generateAIInsights(`Yesterday I spent ${formatINR(analytics.yesterdayTotal)}. Categories: ${analytics.categoryBreakdown.map(c => `${c.name} ${formatINR(c.amount)}`).join(', ')}. Monthly total so far: ${formatINR(analytics.monthTotal)}. Monthly budget: ${analytics.monthBudget ? formatINR(analytics.monthBudget) : 'none'}. Give 2-3 concise insights.`),
-      ])
-      const html = buildHtml(analytics, dateLabel, quote, meme, aiInsights)
-      const sendTo = process.env.TEST_TO_EMAIL || user.email
-      const emailResult = await sendEmail(sendTo, subject, html)
-      results.push({ email: user.email, spent: analytics.yesterdayTotal, ...emailResult })
-    } catch (err) {
-      results.push({ email: user.email, status: 'error', reason: String(err) })
-    }
-  }
-
-  const delivered = results.filter(r => r.ok).length
-  const failed = results.filter(r => r.ok === false)
-  // Surface a hard failure so a broken provider shows up red in the cron logs
-  // instead of a green 200 with nothing delivered.
-  const status = delivered === 0 && failed.length > 0 ? 500 : 200
-  return res.status(status).json({
-    date: dateLabel,
-    sent: delivered,
-    attempted: results.length,
-    error: delivered === 0 && failed.length > 0 ? String(failed[0].error).slice(0, 300) : undefined,
-    results,
-  })
-}
+  const analytics = await getAnalytics(supabase, userId)
+  const subject = buildSubject(analytics, dateLabel)
+  const quote = pickQuote(analytics)
+  const [meme, aiInsights] = await Promise.all([
+    fetchMeme(analytics),
+    generateAIInsights(`Yesterday I spent ${formatINR(analytics.yesterdayTotal)}. Categories: ${analytics.categoryBreakdown.map(c => `${c.name} ${formatINR(c.amount)}`).join(', ')}. Monthly total so far: ${formatINR(analytics.monthTotal)}. Monthly budget: ${analytics.monthBudget ? formatINR(analytics.monthBudget) : 'none'}. Give 2-3 concise insights.`),
+  ])
+  return sendEmail(to, subject, buildHtml(analytics, dateLabel, quote, meme, aiInsights))
+})

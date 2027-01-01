@@ -8,6 +8,7 @@ export function useBudgets(month?: string) {
   const { user } = useAuth()
   const [budget, setBudget] = useState<Budget | null>(null)
   const [categoryBudgets, setCategoryBudgets] = useState<CategoryBudget[]>([])
+  const [loadError, setLoadError] = useState(false)
   const [loading, setLoading] = useState(true)
   const currentMonth = month || getCurrentMonth()
 
@@ -29,7 +30,8 @@ export function useBudgets(month?: string) {
         .eq('month', currentMonth),
     ])
 
-    if (budgetRes.data) setBudget(budgetRes.data)
+    setLoadError(Boolean(budgetRes.error || catBudgetRes.error))
+    if (!budgetRes.error) setBudget(budgetRes.data)
     if (catBudgetRes.data) setCategoryBudgets(catBudgetRes.data)
     setLoading(false)
   }, [user, currentMonth])
@@ -100,7 +102,7 @@ export function useBudgets(month?: string) {
   return {
     budget,
     categoryBudgets,
-    loading,
+    loading, loadError,
     setBudgetAmount,
     setCategoryBudgetAmount,
     deleteCategoryBudget,

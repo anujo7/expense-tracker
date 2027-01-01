@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { sendEmail } from './utils/email.js'
 
 // Shapes are declared locally on purpose: anything imported from ../src is not
@@ -16,6 +16,20 @@ interface SplitBill {
   bill_date: string
   trip: string | null
   people: SplitPerson[]
+  payments?: { id: string; from_id: string; to_id: string; amount: number }[]
+}
+interface PaymentRef {
+  billId: string
+  paymentId: string
+  left?: number // still unpaid on that bill afterwards; computed client-side like `computed`
+}
+interface PaymentRow {
+  title: string
+  trip: string | null
+  youPaid: boolean
+  amount: number // negative when a payment was undone or edited down
+  left?: number
+  bySender: boolean // the other side of this payment is whoever recorded it
 }
 interface Computed {
   total: number
@@ -165,11 +179,109 @@ export function buildHtml(
 </body></html>`
 }
 
+export function buildPaymentEmail(rows: PaymentRow[], name: string, sender: string): { subject: string; html: string } {
+  const total = rows.reduce((a, r) => a + r.amount, 0)
+  const oneWay = rows.every(r => r.youPaid === rows[0].youPaid)
+  const headline = rows.some(r => r.amount < 0)
+    ? `${sender} corrected a payment${oneWay ? ` by ${formatINR(total)}` : ''}`
+    : !rows.every(r => r.bySender)
+      ? `${sender} recorded a payment${oneWay ? ` of ${formatINR(total)}` : ''}`
+      : !oneWay
+        ? `${sender} settled up with you`
+        : rows[0].youPaid
+          ? `${sender} received ${formatINR(total)} from you`
+          : `${sender} paid you ${formatINR(total)}`
+
+  const lines = rows
+    .map(r => {
+      const left =
+        r.left === undefined ? '' : r.left < 0.005 ? 'fully settled' : `${formatINR(r.left)} left ${r.youPaid ? 'to pay' : 'to come'}`
+      return `<tr>
+        <td style="padding:8px 0;color:#e5e5e5;font-size:14px">${esc(r.title)}${r.trip ? ` <span style="color:#666">· ${esc(r.trip)}</span>` : ''}
+          <br><span style="color:#9a9a9a;font-size:12px">${r.youPaid ? 'you paid' : 'paid to you'}${left ? ` · ${left}` : ''}</span></td>
+        <td style="padding:8px 0;text-align:right;vertical-align:top;color:#e5e5e5;font-size:14px;font-weight:600">${formatINR(r.amount)}</td>
+      </tr>`
+    })
+    .join('')
+
+  const html = `<!doctype html>
+<html><body style="margin:0;padding:24px;background:#0a0a0b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <div style="max-width:520px;margin:0 auto;background:#111113;border:1px solid #222;border-radius:16px;padding:24px">
+    <p style="margin:0 0 4px;color:#8b5cf6;font-size:12px;letter-spacing:.08em;text-transform:uppercase">Split payment</p>
+    <h1 style="margin:0 0 12px;color:#fff;font-size:20px">${esc(headline)}</h1>
+    <p style="margin:0 0 8px;color:#9a9a9a;font-size:13px">Hi ${esc(name)}, this was recorded in Expense Tracker:</p>
+    <table style="width:100%;border-collapse:collapse">${lines}</table>
+    <p style="margin:16px 0 0;color:#666;font-size:12px">Doesn't look right? Check with ${esc(sender)}.</p>
+    ${splitUrl ? `<a href="${splitUrl}" style="display:inline-block;margin-top:16px;background:#8b5cf6;color:#fff;font-size:14px;font-weight:600;padding:11px 26px;border-radius:10px;text-decoration:none">Open Expense Tracker</a>` : ''}
+  </div>
+</body></html>`
+  return { subject: headline, html }
+}
+
+// One email per person for a batch of payments just recorded. Who paid whom and
+// how much is read from the database, never taken from the request.
+async function notifyPayments(
+  supabase: SupabaseClient,
+  user: { id: string; email?: string },
+  refs: PaymentRef[]
+): Promise<{ code: number; body: { sent: number; error?: string } }> {
+  const fail = (code: number, error: string) => ({ code, body: { sent: 0, error } })
+  const { data, error } = await supabase.from('split_bills').select('*').in('id', [...new Set(refs.map(r => r.billId))])
+  if (error) return fail(502, 'could not load the bill')
+  const bills = (data ?? []) as SplitBill[]
+
+  const callerEmail = (user.email || '').toLowerCase()
+  const emailOf = (p?: SplitPerson) => (p?.email || '').trim().toLowerCase()
+  const byEmail = new Map<string, { name: string; rows: PaymentRow[] }>()
+  const noEmail = new Set<string>()
+  let sender = user.email || 'A friend'
+
+  for (const ref of refs) {
+    const bill = bills.find(b => b.id === ref.billId)
+    const payment = bill?.payments?.find(p => p.id === ref.paymentId)
+    if (!bill || !payment) return fail(404, 'payment not found')
+    // Service role bypasses RLS, so re-check access: owner, or listed on the bill.
+    const self = callerEmail ? bill.people.find(p => emailOf(p) === callerEmail) : undefined
+    if (bill.user_id !== user.id && !self) return fail(403, 'not your bill')
+    if (self) sender = self.name
+
+    const parties = [payment.from_id, payment.to_id].map(id => bill.people.find(p => p.id === id))
+    for (const person of parties) {
+      if (!person || person.id === self?.id) continue
+      const email = emailOf(person)
+      if (!email.includes('@')) {
+        noEmail.add(person.name)
+        continue
+      }
+      const entry = byEmail.get(email) ?? { name: person.name, rows: [] }
+      entry.rows.push({
+        title: bill.title,
+        trip: bill.trip,
+        youPaid: payment.from_id === person.id,
+        amount: Number(payment.amount),
+        left: typeof ref.left === 'number' && ref.left >= 0 ? ref.left : undefined,
+        bySender: parties.some(p => p && p.id === self?.id),
+      })
+      byEmail.set(email, entry)
+    }
+  }
+
+  if (byEmail.size === 0) return fail(400, `no email saved for ${[...noEmail].join(', ') || 'the other person'}`)
+  const results = await Promise.all(
+    [...byEmail].map(([email, { name, rows }]) => {
+      const { subject, html } = buildPaymentEmail(rows, name, sender)
+      return sendEmail(email, subject, html)
+    })
+  )
+  const sent = results.filter(r => r.ok).length
+  return sent ? { code: 200, body: { sent } } : fail(502, 'the email provider refused it')
+}
+
 export default async function handler(
   req: {
     method?: string
     headers?: Record<string, string | string[] | undefined>
-    body?: { billId?: string; personId?: string; invite?: boolean; computed?: Computed } | string
+    body?: { billId?: string; personId?: string; invite?: boolean; computed?: Computed; payments?: PaymentRef[] } | string
   },
   res: { status: (code: number) => { json: (body: unknown) => void } }
 ) {
@@ -186,8 +298,10 @@ export default async function handler(
   const onlyPersonId: string | undefined = body.personId
   const invite = Boolean(body.invite)
   const computed: Computed | undefined = body.computed
-  if (!billId) return res.status(400).json({ error: 'billId required' })
-  if (!computed?.balances || !computed.settlements || !computed.items) {
+  const payments: PaymentRef[] | undefined = Array.isArray(body.payments) ? body.payments.slice(0, 100) : undefined
+  if (payments && !payments.length) return res.status(400).json({ error: 'payments required' })
+  if (!payments && !billId) return res.status(400).json({ error: 'billId required' })
+  if (!payments && (!computed?.balances || !computed.settlements || !computed.items)) {
     // A cached PWA bundle from before the split was computed client-side. The
     // client surfaces this string verbatim, so make it something actionable.
     return res.status(409).json({
@@ -201,6 +315,12 @@ export default async function handler(
 
   const { data: auth, error: authError } = await supabase.auth.getUser(token)
   if (authError || !auth?.user) return res.status(401).json({ error: 'Unauthorized' })
+
+  if (payments) {
+    const { code, body: result } = await notifyPayments(supabase, auth.user, payments)
+    return res.status(code).json(result)
+  }
+  if (!computed) return // unreachable: checked above, narrows the type
 
   const { data: bill, error } = await supabase
     .from('split_bills')

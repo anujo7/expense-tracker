@@ -2,8 +2,8 @@
 // Copy this entire script into the Scriptable app
 
 const API_URL = "https://expense-tracker-kami07.vercel.app/api/widget-data"
-const WIDGET_SECRET = "58d1b92facbf6966b84f376c77c536e39a85ec673621f42a"
-const EMAIL = "anujparashar07@gmail.com"
+const WIDGET_SECRET = "REPLACE_ON_DEVICE"
+const EMAIL = "you@example.com"
 const APP_URL = "https://expense-tracker-kami07.vercel.app"
 
 // Colors
@@ -22,7 +22,8 @@ async function fetchData() {
   req.headers = { Authorization: `Bearer ${WIDGET_SECRET}` }
   req.timeoutInterval = 10
   try {
-    return await req.loadJSON()
+    const data = await req.loadJSON()
+    return req.response.statusCode === 200 ? data : null
   } catch (e) {
     return null
   }

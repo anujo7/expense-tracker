@@ -6,7 +6,7 @@ import type { Category } from '../../types'
 
 interface CategoryBreakdownProps {
   data: {
-    category: Category
+    category: Pick<Category, 'id' | 'name' | 'color' | 'icon'>
     amount: number
     percentage: number
   }[]

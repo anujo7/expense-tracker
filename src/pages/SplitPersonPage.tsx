@@ -83,7 +83,7 @@ function PersonBillRow({
 export function SplitPersonPage() {
   const { key = '' } = useParams()
   const personKey = decodeURIComponent(key)
-  const { bills, loading, recordPayment, settleAll } = useSplitBills()
+  const { bills, loading, recordPayment, recordPayments, settleAll } = useSplitBills()
   const { user } = useAuth()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [settleLoading, setSettleLoading] = useState(false)
@@ -108,7 +108,7 @@ export function SplitPersonPage() {
       amount,
     })
     if (error || !payment) return void toast.error('Could not record that payment')
-    fireSettleUndoToast(person?.name ?? '', [{ title: share.title, bill, payment }], recordPayment)
+    fireSettleUndoToast(person?.name ?? '', [{ title: share.title, bill, payment }], recordPayments)
   }
 
   const handleSettleAll = async () => {
@@ -127,7 +127,7 @@ export function SplitPersonPage() {
     if (failed.length) toast.error(`Could not settle: ${failed.map(r => r.title).join(', ')}`)
 
     const done = results.filter(r => !r.error && r.bill && r.payment) as SettledEntry[]
-    fireSettleUndoToast(name ?? '', done, recordPayment, amount !== undefined)
+    fireSettleUndoToast(name ?? '', done, recordPayments, amount !== undefined)
   }
 
   const iPay = (person?.net ?? 0) < 0

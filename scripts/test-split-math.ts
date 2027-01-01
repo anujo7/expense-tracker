@@ -1,7 +1,7 @@
 // Framework-free correctness check for src/utils/split.ts money math.
 // Usage: npx tsx scripts/test-split-math.ts
 import assert from 'node:assert/strict'
-import { itemShares, billBalances, settle, personPosition, findSelf, myTotalPosition, myPeopleTotals, paymentDelta, spreadPayment, paymentHistory } from '../src/utils/split'
+import { itemShares, billBalances, settle, personPosition, findSelf, myTotalPosition, myPeopleTotals, paymentDelta, spreadPayment, paymentHistory, reduceExpenses } from '../src/utils/split'
 import type { SplitPerson, SplitItem, SplitPayment } from '../src/types'
 import { appBaseUrl } from '../api/split-notify'
 
@@ -486,3 +486,15 @@ console.log('undo commutes OK')
 }
 
 console.log('lump-sum part payment OK')
+
+// Undoing or reducing a payment takes the same money back out of expenses.
+{
+  const rows = [{ id: 'new', amount: 200.1 }, { id: 'old', amount: 300 }]
+  assert.deepEqual(reduceExpenses(rows, 200.1), [{ id: 'new', amount: null }])
+  assert.deepEqual(reduceExpenses(rows, 50), [{ id: 'new', amount: 150.1 }])
+  assert.deepEqual(reduceExpenses(rows, 250.1), [{ id: 'new', amount: null }, { id: 'old', amount: 250 }])
+  assert.deepEqual(reduceExpenses(rows, 9999).map(c => c.amount), [null, null])
+  assert.deepEqual(reduceExpenses([], 50), []) // paid before expenses were linked
+}
+
+console.log('split payment expenses OK')

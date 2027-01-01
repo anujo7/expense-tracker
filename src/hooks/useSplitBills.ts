@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
+import { toLocalDatetimeString } from '../utils/format'
+import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
-import { billTotal, billBalances, settle, itemShares, myPeopleTotals, spreadPayment } from '../utils/split'
+import { billTotal, billBalances, settle, itemShares, myPeopleTotals, spreadPayment, findSelf, reduceExpenses } from '../utils/split'
 import { useAuth } from './useAuth'
 import type { SplitBill, SplitPerson, SplitItem, SplitPayment } from '../types'
 
@@ -10,6 +12,8 @@ export interface SettleResult {
   payment?: SplitPayment
   error: unknown
 }
+
+export type NewPayment = Omit<SplitPayment, 'id' | 'paid_on'>
 
 export interface SplitBillInput {
   title: string
@@ -23,28 +27,12 @@ export function useSplitBills() {
   const { user } = useAuth()
   const channelId = useId()
   const [bills, setBills] = useState<SplitBill[]>([])
+  const [loadError, setLoadError] = useState(false)
   const [loading, setLoading] = useState(true)
-
-  // ponytail: last-good bills cached per user so the page paints before the
-  // network answers, then revalidates. Never expires — the fetch below always
-  // overwrites it; add a timestamp check if it ever outlives a schema change.
-  const seeded = useRef(false)
 
   const fetchBills = useCallback(async () => {
     if (!user) return
-    const cacheKey = `split-bills:${user.id}`
-
-    // Only on the very first load: a refetch must not flash stale bills back.
-    if (!seeded.current) {
-      seeded.current = true
-      try {
-        const cached = localStorage.getItem(cacheKey)
-        if (cached) {
-          setBills(JSON.parse(cached) as SplitBill[])
-          setLoading(false)
-        }
-      } catch { /* unreadable cache is not worth a failure */ }
-    }
+    try { localStorage.removeItem(`split-bills:${user.id}`) } catch { /* storage disabled */ }
 
     // No user_id filter: RLS returns bills you own *and* bills you're listed on
     // (matched on your email in people[]), so a shared trip shows up for everyone.
@@ -56,10 +44,8 @@ export function useSplitBills() {
     if (!error && data) {
       const next = data.map(b => ({ ...b, payments: b.payments ?? [], trip: b.trip ?? null }))
       setBills(next)
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify(next))
-      } catch { /* quota or private mode: the app works without the cache */ }
     }
+    setLoadError(Boolean(error))
     setLoading(false)
   }, [user])
 
@@ -111,19 +97,91 @@ export function useSplitBills() {
   // other's payment.
   // Returns the payment it posted, so it can be reversed later: undo appends
   // the same payment negated (see settle(), which clamps the running total).
-  const recordPayment = async (bill: SplitBill, payment: Omit<SplitPayment, 'id' | 'paid_on'>) => {
+  const postPayment = async (bill: SplitBill, payment: NewPayment) => {
     const posted: SplitPayment = {
       ...payment,
       id: crypto.randomUUID(),
-      paid_on: new Date().toISOString().slice(0, 10),
+      paid_on: toLocalDatetimeString(new Date()).slice(0, 10),
     }
     const { data, error } = await supabase
       .rpc('append_split_payment', { bill_id: bill.id, payment: posted })
       .single<SplitBill>()
 
     if (!error && data) setBills(prev => prev.map(b => (b.id === bill.id ? data : b)))
-    return { error, payment: error ? undefined : posted }
+    return { error, payment: error ? undefined : posted, updated: data }
   }
+
+  // Money you pay out on a split is also an expense. The expense reuses the
+  // payment's id, which is what lets an undo or edit find it again.
+  // ponytail: only covers payments you record yourself (RLS keeps the other
+  // person from writing your expenses); a trigger on split_bills would cover both.
+  const syncExpense = async (bill: SplitBill, payment: SplitPayment): Promise<unknown> => {
+    const self = findSelf(bill.people, user?.email)
+    if (!user || !self || payment.from_id !== self.id) return null
+
+    if (payment.amount > 0) {
+      const { data: cats } = await supabase.from('categories').select('id, name').eq('user_id', user.id)
+      const named = (name: string) => cats?.find(c => c.name.trim().toLowerCase() === name)?.id
+      const to = bill.people.find(p => p.id === payment.to_id)?.name ?? 'someone'
+      const { error } = await supabase.from('expenses').insert({
+        id: payment.id,
+        user_id: user.id,
+        amount: payment.amount,
+        category_id: named('split') ?? named('other') ?? null,
+        note: `Split: ${bill.title} (paid ${to})`,
+        payment_mode: 'online',
+      })
+      return error
+    }
+
+    const ids = bill.payments.filter(p => p.from_id === payment.from_id && p.to_id === payment.to_id).map(p => p.id)
+    const { data: rows, error } = await supabase
+      .from('expenses')
+      .select('id, amount')
+      .eq('user_id', user.id)
+      .in('id', ids)
+      .order('created_at', { ascending: false })
+    if (error) return error
+    const results = await Promise.all(
+      reduceExpenses(rows, -payment.amount).map(({ id, amount }) =>
+        amount === null
+          ? supabase.from('expenses').delete().eq('id', id)
+          : supabase.from('expenses').update({ amount }).eq('id', id)
+      )
+    )
+    return results.find(r => r.error)?.error ?? null
+  }
+
+  // Every payment, part or full, correction or undo, goes through here: record
+  // the batch, then send the other side one email covering all of it. The email
+  // is not awaited — the payment is saved whether or not it gets through.
+  const recordPayments = async (entries: { bill: SplitBill; payment: NewPayment }[]) => {
+    const results = await Promise.all(entries.map(e => postPayment(e.bill, e.payment)))
+    // Awaited, so the expense exists before the Undo button is offered.
+    const synced = await Promise.all(
+      results.map(r => (r.payment && r.updated ? syncExpense(r.updated, r.payment) : null))
+    )
+    if (synced.some(Boolean)) toast.error('Payment saved, but your expenses could not be updated')
+
+    const payments = results.flatMap(({ payment, updated }) => {
+      if (!payment || !updated) return []
+      const left = settle(billBalances(updated.people, updated.items), updated.payments ?? [])
+        .find(s => s.from_id === payment.from_id && s.to_id === payment.to_id)?.remaining
+      return [{ billId: updated.id, paymentId: payment.id, left }]
+    })
+    if (payments.length) {
+      postNotify({ payments })
+        .catch(() => ({ sent: 0, error: 'network error' }))
+        .then(({ error }) => {
+          if (error) toast(`Payment saved, but not emailed: ${error}`)
+          else toast.success('They have been emailed')
+        })
+    }
+    return results
+  }
+
+  const recordPayment = async (bill: SplitBill, payment: NewPayment) =>
+    (await recordPayments([{ bill, payment }]))[0]
 
   // Pay off every open tab with one person, or just `amount` of the total. The amounts are re-derived from the
   // current bills at call time, never from a snapshot taken when the row was
@@ -132,18 +190,16 @@ export function useSplitBills() {
     const person = myPeopleTotals(bills, email).find(p => p.key === personKey)
     if (!person) return { name: null, results: [] as SettleResult[] }
 
-    const results = await Promise.all(
-      (amount === undefined ? person.bills : spreadPayment(person, amount)).map(async (share): Promise<SettleResult> => {
-        const bill = bills.find(b => b.id === share.billId)
-        if (!bill) return { title: share.title, error: new Error('Bill missing') }
-        const { error, payment } = await recordPayment(bill, {
-          from_id: share.from_id,
-          to_id: share.to_id,
-          amount: Math.abs(share.net),
-        })
-        return { title: share.title, bill, error, payment }
-      })
-    )
+    const entries = (amount === undefined ? person.bills : spreadPayment(person, amount)).flatMap(share => {
+      const bill = bills.find(b => b.id === share.billId)
+      return bill
+        ? [{ bill, payment: { from_id: share.from_id, to_id: share.to_id, amount: Math.abs(share.net) } }]
+        : []
+    })
+    const posted = await recordPayments(entries)
+    const results = posted.map(({ error, payment }, i): SettleResult => (
+      { title: entries[i].bill.title, bill: entries[i].bill, error, payment }
+    ))
     return { name: person.name, results }
   }
 
@@ -202,5 +258,5 @@ export function useSplitBills() {
     return { error }
   }
 
-  return { bills, loading, addBill, updateBill, deleteBill, recordPayment, settleAll, notifyPeople, invitePerson, searchPeople, refetch: fetchBills }
+  return { bills, loading, loadError, addBill, updateBill, deleteBill, recordPayment, recordPayments, settleAll, notifyPeople, invitePerson, searchPeople, refetch: fetchBills }
 }

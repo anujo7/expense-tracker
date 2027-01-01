@@ -1,22 +1,25 @@
-import { motion } from 'framer-motion'
 import { formatINR } from '../../utils/format'
 
 interface SpentCardProps {
   total: number
   label: string
   prominent?: boolean
+  /** % change of the current period vs. this one; positive means spending went up */
+  change?: number
 }
 
-export function SpentCard({ total, label, prominent }: SpentCardProps) {
+export function SpentCard({ total, label, prominent, change }: SpentCardProps) {
   return (
-    <motion.div
-      className={`backdrop-blur-xl bg-white/[0.05] border border-white/[0.09] rounded-2xl transition-colors duration-200 ${prominent ? 'p-5' : 'p-4'}`}
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-    >
-      <h3 className="text-xs font-medium text-white/45 mb-2">{label}</h3>
-      <span className={`font-bold text-white ${prominent ? 'text-2xl' : 'text-xl'}`}>{formatINR(total)}</span>
-    </motion.div>
+    <div className={`min-w-0 bg-dark-card border border-dark-border rounded-2xl ${prominent ? 'p-5' : 'p-3.5 sm:p-4'}`}>
+      <h3 className="text-xs font-medium text-slate-400 mb-1">{label}</h3>
+      <p className={`font-semibold tabular-nums break-words text-slate-100 ${prominent ? 'text-2xl' : 'text-lg'}`}>
+        {formatINR(total)}
+      </p>
+      {change !== undefined && (
+        <p className={`text-xs mt-1 ${change > 0 ? 'text-red-300' : 'text-teal-300'}`}>
+          This month {change > 0 ? '↑' : '↓'} {Math.abs(change).toFixed(1)}%
+        </p>
+      )}
+    </div>
   )
 }

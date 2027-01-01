@@ -1,6 +1,7 @@
 import toast from 'react-hot-toast'
 import { Undo2 } from 'lucide-react'
 import { formatINR } from '../../utils/format'
+import type { NewPayment } from '../../hooks/useSplitBills'
 import type { SplitBill, SplitPayment } from '../../types'
 
 export interface SettledEntry {
@@ -9,23 +10,17 @@ export interface SettledEntry {
   payment: SplitPayment
 }
 
-type RecordPayment = (
-  bill: SplitBill,
-  payment: Omit<SplitPayment, 'id' | 'paid_on'>
-) => Promise<{ error: unknown }>
+type RecordPayments = (entries: { bill: SplitBill; payment: NewPayment }[]) => Promise<{ error: unknown }[]>
 
 // Undo appends the same payment negated — payments are append-only, so nothing
 // is deleted and a payment the other side made meanwhile is left untouched.
-async function undo(entries: SettledEntry[], recordPayment: RecordPayment) {
+async function undo(entries: SettledEntry[], recordPayments: RecordPayments) {
   toast.dismiss('settle-undo')
-  const results = await Promise.all(
-    entries.map(e =>
-      recordPayment(e.bill, {
-        from_id: e.payment.from_id,
-        to_id: e.payment.to_id,
-        amount: -e.payment.amount,
-      })
-    )
+  const results = await recordPayments(
+    entries.map(e => ({
+      bill: e.bill,
+      payment: { from_id: e.payment.from_id, to_id: e.payment.to_id, amount: -e.payment.amount },
+    }))
   )
   const failed = entries.filter((_, i) => results[i].error).map(e => e.title)
   if (failed.length) toast.error(`Could not undo: ${failed.join(', ')}`)
@@ -37,7 +32,7 @@ async function undo(entries: SettledEntry[], recordPayment: RecordPayment) {
 export function fireSettleUndoToast(
   name: string,
   entries: SettledEntry[],
-  recordPayment: RecordPayment,
+  recordPayments: RecordPayments,
   partial = false
 ) {
   if (entries.length === 0) return
@@ -56,7 +51,7 @@ export function fireSettleUndoToast(
           )}
         </span>
         <button
-          onClick={() => undo(entries, recordPayment)}
+          onClick={() => undo(entries, recordPayments)}
           className="shrink-0 flex items-center gap-1 text-sm font-medium text-violet-300 hover:text-violet-200"
         >
           <Undo2 size={14} />

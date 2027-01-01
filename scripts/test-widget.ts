@@ -7,7 +7,7 @@ const { default: handler } = await import('../api/widget-data')
 
 const mockReq = {
   method: 'GET',
-  url: `https://localhost/api/widget-data?email=anujparashar07@gmail.com`,
+  url: `https://localhost/api/widget-data?email=${encodeURIComponent(process.env.WIDGET_EMAIL || process.env.QUICK_ADD_EMAIL || '')}`,
   headers: { authorization: `Bearer ${process.env.WIDGET_SECRET}` },
 }
 const mockRes = {

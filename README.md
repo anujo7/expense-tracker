@@ -11,7 +11,7 @@ A mobile-first personal expense tracking Progressive Web App built with React, T
 - **Dashboard** — Overview with budget status, recent transactions, and spending totals
 - **Authentication** — Secure email/password auth via Supabase
 - **Real-time Sync** — Data persists and syncs across devices
-- **PWA** — Installable on mobile devices, works offline for cached data
+- **PWA** — Installable on mobile devices, caches the app shell. Fresh expense data requires a connection
 - **INR Currency** — All amounts in Indian Rupees with proper Indian number formatting (₹1,20,000)
 
 ## Tech Stack
@@ -106,3 +106,9 @@ src/
 **$0/month** — entirely runs on free tiers:
 - Supabase Free: 500MB database, 50K monthly active users, unlimited API requests
 - Vercel Free: 100GB bandwidth, automatic deployments
+
+## Private integrations
+
+- Set a random server-only `CRON_SECRET` (generate with `openssl rand -hex 32`) in Vercel before deploying. Scheduled reports reject requests without the matching bearer header. Keep TEST_EMAIL_OVERRIDE and TEST_TO_EMAIL unset in production.
+- Use a different random `WIDGET_SECRET` in Vercel and the Scriptable copy on your phone. Set `WIDGET_EMAIL` or use the same account as `QUICK_ADD_EMAIL`. Fill in EMAIL and WIDGET_SECRET only on the phone. Rotate any secret previously checked into Git.
+- Ask AI calculates the four starter answers locally. Other prompts send categories, budgets, split amounts and up to 90 days of spending to OpenRouter. Notes, bill titles and participant names require opt-in. Anything typed directly in a custom prompt is shared. AI email insights use separate report summaries.

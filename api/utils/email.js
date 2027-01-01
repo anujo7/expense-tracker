@@ -66,7 +66,7 @@ export async function sendEmail(to, subject, html) {
     last = await send(to, subject, html)
     tried.push(name)
     if (last.ok) return { ...last, provider: name }
-    console.error(`[email] ${name} refused ${to}: ${last.status} ${last.error}`)
+    console.error(`[email] ${name} refused delivery: ${last.status}`)
   }
   return { ...last, provider: tried.join(' → '), tried }
 }

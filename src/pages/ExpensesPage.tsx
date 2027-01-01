@@ -1,3 +1,4 @@
+import { LoadError } from '../components/ui/LoadError'
 import { useState, useMemo } from 'react'
 import { Download, Filter, Search } from 'lucide-react'
 import { motion } from 'framer-motion'
@@ -6,7 +7,7 @@ import { ListSkeleton } from '../components/ui/Skeleton'
 import { Button } from '../components/ui/Button'
 import { useExpenses } from '../hooks/useExpenses'
 import { useCategories } from '../hooks/useCategories'
-import { formatINR } from '../utils/format'
+import { formatINR, toLocalDatetimeString } from '../utils/format'
 
 export function ExpensesPage() {
   const [startDate, setStartDate] = useState('')
@@ -15,9 +16,9 @@ export function ExpensesPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [showFilters, setShowFilters] = useState(false)
 
-  const { expenses, loading, refetch } = useExpenses({
-    startDate: startDate ? new Date(startDate).toISOString() : undefined,
-    endDate: endDate ? new Date(endDate + 'T23:59:59').toISOString() : undefined,
+  const { expenses, loadError, loading, refetch } = useExpenses({
+    startDate: startDate ? new Date(startDate + 'T00:00:00').toISOString() : undefined,
+    endDate: endDate ? new Date(endDate + 'T23:59:59.999').toISOString() : undefined,
     categoryId: categoryFilter || undefined,
   })
   const { categories } = useCategories()
@@ -27,7 +28,7 @@ export function ExpensesPage() {
     const query = searchQuery.toLowerCase()
     return expenses.filter(
       e =>
-        e.note.toLowerCase().includes(query) ||
+        (e.note ?? '').toLowerCase().includes(query) ||
         (e.category?.name || '').toLowerCase().includes(query) ||
         e.amount.toString().includes(query)
     )
@@ -68,7 +69,7 @@ export function ExpensesPage() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.setAttribute('download', `expenses_${new Date().toISOString().slice(0, 10)}.csv`)
+    link.setAttribute('download', `expenses_${toLocalDatetimeString(new Date()).slice(0, 10)}.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
@@ -76,6 +77,8 @@ export function ExpensesPage() {
   }
 
   const hasFilters = startDate || endDate || categoryFilter || searchQuery
+
+  if (loadError) return <LoadError />
 
   return (
     <motion.div

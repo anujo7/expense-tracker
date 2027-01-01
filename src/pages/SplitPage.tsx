@@ -149,7 +149,7 @@ function PeopleTotals({
 }
 
 export function SplitPage() {
-  const { bills, loading, deleteBill, recordPayment, settleAll, notifyPeople, refetch } = useSplitBills()
+  const { bills, loading, deleteBill, recordPayment, recordPayments, settleAll, notifyPeople, refetch } = useSplitBills()
   const { user } = useAuth()
   const [modalOpen, setModalOpen] = useState(false)
   const [editingBill, setEditingBill] = useState<SplitBill | null>(null)
@@ -225,7 +225,7 @@ export function SplitPage() {
     if (failed.length) toast.error(`Could not settle: ${failed.map(r => r.title).join(', ')}`)
 
     const done = results.filter(r => !r.error && r.bill && r.payment) as SettledEntry[]
-    fireSettleUndoToast(name ?? person.name, done, recordPayment, amount !== undefined)
+    fireSettleUndoToast(name ?? person.name, done, recordPayments, amount !== undefined)
   }
 
   const handleNotify = async (bill: SplitBill) => {
@@ -344,7 +344,10 @@ export function SplitPage() {
                     people={bill.people}
                     items={bill.items}
                     payments={bill.payments}
-                    onPay={(from_id, to_id, amount) => recordPayment(bill, { from_id, to_id, amount })}
+                    onPay={async (from_id, to_id, amount) => {
+                      const { error } = await recordPayment(bill, { from_id, to_id, amount })
+                      if (error) toast.error('Could not record that payment')
+                    }}
                     selfId={findSelf(bill.people, user?.email)?.id}
                   />
                 </div>

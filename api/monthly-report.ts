@@ -1,9 +1,8 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { reportHandler, unwrap, unwrapAll } from './utils/report.js'
 import { sendEmail } from './utils/email.js'
 import { generateAIInsights } from './utils/openrouter.js'
 
-const supabaseUrl = process.env.SUPABASE_URL
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 const appUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : ''
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000
@@ -96,7 +95,7 @@ async function getMonthlyAnalytics(
   const daysInMonth = new Date(end.getUTCFullYear(), end.getUTCMonth() + 1, 0).getUTCDate()
   const monthKey = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, '0')}`
 
-  const [expensesRes, prevRes, budgetRes] = await Promise.all([
+  const [expensesData, prevData, budgetData] = unwrapAll(await Promise.all([
     supabase
       .from('expenses')
       .select('amount, expense_date, payment_mode, category:categories(name, color, icon)')
@@ -115,13 +114,13 @@ async function getMonthlyAnalytics(
       .eq('user_id', userId)
       .eq('month', monthKey)
       .maybeSingle(),
-  ])
+  ]))
 
-  const expenses = (expensesRes.data || []) as unknown as Expense[]
-  const prevTotal = (prevRes.data || []).reduce((s: number, e: { amount: number }) => s + e.amount, 0)
+  const expenses = (expensesData || []) as unknown as Expense[]
+  const prevTotal = (prevData || []).reduce((s: number, e: { amount: number }) => s + e.amount, 0)
   const total = expenses.reduce((s, e) => s + e.amount, 0)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const budget = ((budgetRes.data as any)?.total_budget as number) ?? null
+  const budget = ((budgetData as any)?.total_budget as number) ?? null
 
   const dayMap = new Map<string, number>()
   const catMap = new Map<string, { amount: number; transactions: number; color: string }>()
@@ -167,11 +166,11 @@ async function getMonthlyAnalytics(
     .sort((a, b) => b.amount - a.amount)
 
   // Category budgets for last month
-  const { data: catBudgets } = await supabase
+  const catBudgets = unwrap(await supabase
     .from('category_budgets')
     .select('budget_amount, category_id, categories(name)')
     .eq('user_id', userId)
-    .eq('month', monthKey)
+    .eq('month', monthKey))
 
   const catBudgetMap = new Map<string, number>()
   for (const cb of (catBudgets || []) as unknown as { budget_amount: number; categories: { name: string } | null }[]) {
@@ -347,65 +346,10 @@ function buildMonthlyHtml(a: MonthlyAnalytics, monthLabel: string, aiInsights: s
 </html>`
 }
 
-export default async function handler(
-  _req: { method?: string },
-  res: { status: (code: number) => { json: (body: unknown) => void } }
-) {
-  if (!supabaseUrl || !supabaseServiceKey) {
-    return res.status(500).json({ error: 'Supabase credentials not configured' })
-  }
-
-  const supabase = createClient(supabaseUrl, supabaseServiceKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  })
-
+export default reportHandler(async (supabase: SupabaseClient, userId: string, to: string) => {
   const { label } = getLastMonthRange()
-
-  const { data: users, error: usersError } = await supabase.auth.admin.listUsers()
-  if (usersError || !users) {
-    return res.status(500).json({ error: usersError?.message || 'Failed to fetch users' })
-  }
-
-  const testEmailOverride = process.env.TEST_EMAIL_OVERRIDE
-  const filteredUsers = testEmailOverride
-    ? users.users.filter(u => u.email === testEmailOverride)
-    : users.users
-
-  if (testEmailOverride && filteredUsers.length === 0) {
-    return res.status(404).json({ error: `No user found with email: ${testEmailOverride}` })
-  }
-
-  // Mixed shapes: a skipped user, a thrown error, or a provider result.
-  const results: { ok?: boolean; error?: unknown; [key: string]: unknown }[] = []
-  for (const user of filteredUsers) {
-    if (!user.email) {
-      results.push({ email: null, status: 'skipped', reason: 'no email' })
-      continue
-    }
-
-    try {
-      const analytics = await getMonthlyAnalytics(supabase, user.id)
-      const subject = `📈 Monthly spending report — ${label}`
-      const aiInsights = await generateAIInsights(`Last month I spent ${formatINR(analytics.total)}. Categories: ${analytics.categories.map(c => `${c.name} ${formatINR(c.amount)}`).join(', ')}. Month over month: ${analytics.monthOverMonth !== null ? Math.round(analytics.monthOverMonth) + '%' : 'N/A'}. Budget: ${analytics.budget ? formatINR(analytics.budget) : 'none'}. Remaining: ${analytics.budget ? formatINR(analytics.remaining) : 'N/A'}. Payment split: ${Math.round(analytics.onlinePercent)}% online, ${Math.round(analytics.cashPercent)}% cash. Give 3 concise insights and one actionable tip.`)
-      const html = buildMonthlyHtml(analytics, label, aiInsights)
-      const sendTo = process.env.TEST_TO_EMAIL || user.email
-      const emailResult = await sendEmail(sendTo, subject, html)
-      results.push({ email: user.email, total: analytics.total, ...emailResult })
-    } catch (err) {
-      results.push({ email: user.email, status: 'error', reason: String(err) })
-    }
-  }
-
-  const delivered = results.filter(r => r.ok).length
-  const failed = results.filter(r => r.ok === false)
-  // Surface a hard failure so a broken provider shows up red in the cron logs
-  // instead of a green 200 with nothing delivered.
-  const status = delivered === 0 && failed.length > 0 ? 500 : 200
-  return res.status(status).json({
-    month: label,
-    sent: delivered,
-    attempted: results.length,
-    error: delivered === 0 && failed.length > 0 ? String(failed[0].error).slice(0, 300) : undefined,
-    results,
-  })
-}
+  const analytics = await getMonthlyAnalytics(supabase, userId)
+  const subject = `📈 Monthly spending report — ${label}`
+  const aiInsights = await generateAIInsights(`Last month I spent ${formatINR(analytics.total)}. Categories: ${analytics.categories.map(c => `${c.name} ${formatINR(c.amount)}`).join(', ')}. Month over month: ${analytics.monthOverMonth !== null ? Math.round(analytics.monthOverMonth) + '%' : 'N/A'}. Budget: ${analytics.budget ? formatINR(analytics.budget) : 'none'}. Remaining: ${analytics.budget ? formatINR(analytics.remaining) : 'N/A'}. Payment split: ${Math.round(analytics.onlinePercent)}% online, ${Math.round(analytics.cashPercent)}% cash. Give 3 concise insights and one actionable tip.`)
+  return sendEmail(to, subject, buildMonthlyHtml(analytics, label, aiInsights))
+})

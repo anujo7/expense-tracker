@@ -6,6 +6,7 @@ import type { Category, CategoryFormData } from '../types'
 export function useCategories() {
   const { user } = useAuth()
   const [categories, setCategories] = useState<Category[]>([])
+  const [loadError, setLoadError] = useState(false)
   const [loading, setLoading] = useState(true)
 
   const fetchCategories = useCallback(async () => {
@@ -18,6 +19,7 @@ export function useCategories() {
       .order('created_at', { ascending: true })
 
     if (!error && data) setCategories(data)
+    setLoadError(Boolean(error))
     setLoading(false)
   }, [user])
 
@@ -57,5 +59,5 @@ export function useCategories() {
     return { error }
   }
 
-  return { categories, loading, addCategory, updateCategory, deleteCategory, refetch: fetchCategories }
+  return { categories, loading, loadError, addCategory, updateCategory, deleteCategory, refetch: fetchCategories }
 }

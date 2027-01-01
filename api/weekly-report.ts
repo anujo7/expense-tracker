@@ -1,9 +1,8 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { reportHandler, unwrapAll } from './utils/report.js'
 import { sendEmail } from './utils/email.js'
 import { generateAIInsights } from './utils/openrouter.js'
 
-const supabaseUrl = process.env.SUPABASE_URL
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 const appUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : ''
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000
@@ -91,7 +90,7 @@ async function getWeeklyAnalytics(
   const { start, end } = getLastWeekRange()
   const prev = getPreviousWeekRange(start)
 
-  const [expensesRes, prevRes] = await Promise.all([
+  const [expensesData, prevData] = unwrapAll(await Promise.all([
     supabase
       .from('expenses')
       .select('amount, expense_date, payment_mode, category:categories(name, color)')
@@ -104,10 +103,10 @@ async function getWeeklyAnalytics(
       .eq('user_id', userId)
       .gte('expense_date', prev.start.toISOString())
       .lte('expense_date', prev.end.toISOString()),
-  ])
+  ]))
 
-  const expenses = (expensesRes.data || []) as unknown as Expense[]
-  const prevTotal = (prevRes.data || []).reduce((s: number, e: { amount: number }) => s + e.amount, 0)
+  const expenses = (expensesData || []) as unknown as Expense[]
+  const prevTotal = (prevData || []).reduce((s: number, e: { amount: number }) => s + e.amount, 0)
   const total = expenses.reduce((s, e) => s + e.amount, 0)
 
   const dayMap = new Map<string, number>()
@@ -280,65 +279,10 @@ function buildWeeklyHtml(a: WeeklyAnalytics, weekLabel: string, aiInsights: stri
 </html>`
 }
 
-export default async function handler(
-  _req: { method?: string },
-  res: { status: (code: number) => { json: (body: unknown) => void } }
-) {
-  if (!supabaseUrl || !supabaseServiceKey) {
-    return res.status(500).json({ error: 'Supabase credentials not configured' })
-  }
-
-  const supabase = createClient(supabaseUrl, supabaseServiceKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  })
-
+export default reportHandler(async (supabase: SupabaseClient, userId: string, to: string) => {
   const { label } = getLastWeekRange()
-
-  const { data: users, error: usersError } = await supabase.auth.admin.listUsers()
-  if (usersError || !users) {
-    return res.status(500).json({ error: usersError?.message || 'Failed to fetch users' })
-  }
-
-  const testEmailOverride = process.env.TEST_EMAIL_OVERRIDE
-  const filteredUsers = testEmailOverride
-    ? users.users.filter(u => u.email === testEmailOverride)
-    : users.users
-
-  if (testEmailOverride && filteredUsers.length === 0) {
-    return res.status(404).json({ error: `No user found with email: ${testEmailOverride}` })
-  }
-
-  // Mixed shapes: a skipped user, a thrown error, or a provider result.
-  const results: { ok?: boolean; error?: unknown; [key: string]: unknown }[] = []
-  for (const user of filteredUsers) {
-    if (!user.email) {
-      results.push({ email: null, status: 'skipped', reason: 'no email' })
-      continue
-    }
-
-    try {
-      const analytics = await getWeeklyAnalytics(supabase, user.id)
-      const subject = `📅 Weekly spending report — ${label}`
-      const aiInsights = await generateAIInsights(`Last week I spent ${formatINR(analytics.total)}. Categories: ${analytics.categories.map(c => `${c.name} ${formatINR(c.amount)}`).join(', ')}. Week over week: ${analytics.weekOverWeek !== null ? Math.round(analytics.weekOverWeek) + '%' : 'N/A'}. Payment split: ${Math.round(analytics.onlinePercent)}% online, ${Math.round(analytics.cashPercent)}% cash. Give 2-3 concise insights.`)
-      const html = buildWeeklyHtml(analytics, label, aiInsights)
-      const sendTo = process.env.TEST_TO_EMAIL || user.email
-      const emailResult = await sendEmail(sendTo, subject, html)
-      results.push({ email: user.email, total: analytics.total, ...emailResult })
-    } catch (err) {
-      results.push({ email: user.email, status: 'error', reason: String(err) })
-    }
-  }
-
-  const delivered = results.filter(r => r.ok).length
-  const failed = results.filter(r => r.ok === false)
-  // Surface a hard failure so a broken provider shows up red in the cron logs
-  // instead of a green 200 with nothing delivered.
-  const status = delivered === 0 && failed.length > 0 ? 500 : 200
-  return res.status(status).json({
-    week: label,
-    sent: delivered,
-    attempted: results.length,
-    error: delivered === 0 && failed.length > 0 ? String(failed[0].error).slice(0, 300) : undefined,
-    results,
-  })
-}
+  const analytics = await getWeeklyAnalytics(supabase, userId)
+  const subject = `📅 Weekly spending report — ${label}`
+  const aiInsights = await generateAIInsights(`Last week I spent ${formatINR(analytics.total)}. Categories: ${analytics.categories.map(c => `${c.name} ${formatINR(c.amount)}`).join(', ')}. Week over week: ${analytics.weekOverWeek !== null ? Math.round(analytics.weekOverWeek) + '%' : 'N/A'}. Payment split: ${Math.round(analytics.onlinePercent)}% online, ${Math.round(analytics.cashPercent)}% cash. Give 2-3 concise insights.`)
+  return sendEmail(to, subject, buildWeeklyHtml(analytics, label, aiInsights))
+})
