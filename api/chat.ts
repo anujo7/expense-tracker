@@ -44,7 +44,7 @@ export default async function handler(
 
   const reply = await chatCompletion(
     [{ role: 'system', content: `${SYSTEM}\n\nToday: ${new Date().toISOString().slice(0, 10)}\n\nDATA:\n${context}` }, ...messages],
-    { maxTokens: 600, timeoutMs: 25000 }
+    { maxTokens: 1500, timeoutMs: 25000 }
   )
   if (!reply) return res.status(502).json({ error: 'The AI is unavailable right now. Try again in a bit.' })
   return res.status(200).json({ reply })

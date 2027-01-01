@@ -1,10 +1,10 @@
 // Plain .js: see api/utils/email.js for why.
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY
-const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'deepseek/deepseek-chat:free'
+const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'openrouter/free'
 
 // messages: [{ role: 'system' | 'user' | 'assistant', content: string }]
 // Returns the reply text, or null when unconfigured or the call fails.
-export async function chatCompletion(messages, { maxTokens = 300, timeoutMs = 12000 } = {}) {
+export async function chatCompletion(messages, { maxTokens = 1000, timeoutMs = 12000 } = {}) {
   if (!OPENROUTER_API_KEY) return null
 
   try {
