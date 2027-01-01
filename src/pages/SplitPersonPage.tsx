@@ -7,10 +7,11 @@ import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ListSkeleton } from '../components/ui/Skeleton'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { PartialPay } from '../components/split/PartialPay'
 import { fireSettleUndoToast, type SettledEntry } from '../components/split/SettleUndoToast'
 import { useSplitBills } from '../hooks/useSplitBills'
 import { useAuth } from '../hooks/useAuth'
-import { myPeopleTotals, paymentDelta, type PersonBillShare } from '../utils/split'
+import { myPeopleTotals, paymentDelta, paymentHistory, type PersonBillShare } from '../utils/split'
 import { formatINR, formatDate } from '../utils/format'
 import type { SplitBill } from '../types'
 
@@ -92,6 +93,13 @@ export function SplitPersonPage() {
     [bills, user?.email, personKey]
   )
 
+  const history = useMemo(
+    () => paymentHistory(bills, user?.email, personKey),
+    [bills, user?.email, personKey]
+  )
+  const paidTotal = history.reduce((a, h) => a + (h.iPaid ? h.amount : 0), 0)
+  const receivedTotal = history.reduce((a, h) => a + (h.iPaid ? 0 : h.amount), 0)
+
   // Paying one tab: post the delta, then offer to take it straight back.
   const handlePay = async (share: PersonBillShare, bill: SplitBill, amount: number) => {
     const { error, payment } = await recordPayment(bill, {
@@ -105,16 +113,21 @@ export function SplitPersonPage() {
 
   const handleSettleAll = async () => {
     setSettleLoading(true)
-    const { name, results } = await settleAll(personKey, user?.email)
+    await settlePerson()
     setSettleLoading(false)
     setConfirmOpen(false)
+  }
+
+  // No amount means everything that is open.
+  const settlePerson = async (amount?: number) => {
+    const { name, results } = await settleAll(personKey, user?.email, amount)
 
     if (results.length === 0) return void toast('Nothing left to settle')
     const failed = results.filter(r => r.error)
     if (failed.length) toast.error(`Could not settle: ${failed.map(r => r.title).join(', ')}`)
 
     const done = results.filter(r => !r.error && r.bill && r.payment) as SettledEntry[]
-    fireSettleUndoToast(name ?? '', done, recordPayment)
+    fireSettleUndoToast(name ?? '', done, recordPayment, amount !== undefined)
   }
 
   const iPay = (person?.net ?? 0) < 0
@@ -156,6 +169,8 @@ export function SplitPersonPage() {
             </p>
           </div>
 
+          <PartialPay net={person.net} onPay={settlePerson} />
+
           <div className="space-y-3">
             {person.bills.map(share => (
               <PersonBillRow
@@ -172,6 +187,32 @@ export function SplitPersonPage() {
             Settle all {person.bills.length} {person.bills.length === 1 ? 'tab' : 'tabs'}
           </Button>
         </>
+      )}
+
+      {!loading && history.length > 0 && (
+        <div className="backdrop-blur-xl bg-white/[0.05] border border-white/[0.09] rounded-xl p-4 space-y-2">
+          <div className="flex items-baseline justify-between gap-2 text-xs text-white/40">
+            <h2 className="font-medium">Payment history</h2>
+            <span>
+              {[
+                paidTotal >= 0.005 && `you paid ${formatINR(paidTotal)}`,
+                receivedTotal >= 0.005 && `you received ${formatINR(receivedTotal)}`,
+              ].filter(Boolean).join(' · ')}
+            </span>
+          </div>
+          {history.map(h => (
+            <div key={`${h.date}|${h.iPaid}`} className="flex items-baseline justify-between gap-2 text-sm">
+              <div className="min-w-0">
+                <p className="text-white/70">
+                  {h.iPaid ? 'You paid' : 'You received'}
+                  {h.amount < 0 && ' (correction)'}
+                </p>
+                <p className="text-xs text-white/30 truncate">{formatDate(h.date)} · {h.titles.join(', ')}</p>
+              </div>
+              <span className="shrink-0 font-semibold text-white/90">{formatINR(h.amount)}</span>
+            </div>
+          ))}
+        </div>
       )}
 
       <ConfirmDialog

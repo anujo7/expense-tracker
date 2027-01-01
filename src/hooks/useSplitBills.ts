@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { billTotal, billBalances, settle, itemShares, myPeopleTotals } from '../utils/split'
+import { billTotal, billBalances, settle, itemShares, myPeopleTotals, spreadPayment } from '../utils/split'
 import { useAuth } from './useAuth'
 import type { SplitBill, SplitPerson, SplitItem, SplitPayment } from '../types'
 
@@ -125,15 +125,15 @@ export function useSplitBills() {
     return { error, payment: error ? undefined : posted }
   }
 
-  // Pay off every open tab with one person. The amounts are re-derived from the
+  // Pay off every open tab with one person, or just `amount` of the total. The amounts are re-derived from the
   // current bills at call time, never from a snapshot taken when the row was
   // expanded — a realtime refetch in between would otherwise overpay.
-  const settleAll = async (personKey: string, email?: string | null) => {
+  const settleAll = async (personKey: string, email?: string | null, amount?: number) => {
     const person = myPeopleTotals(bills, email).find(p => p.key === personKey)
     if (!person) return { name: null, results: [] as SettleResult[] }
 
     const results = await Promise.all(
-      person.bills.map(async (share): Promise<SettleResult> => {
+      (amount === undefined ? person.bills : spreadPayment(person, amount)).map(async (share): Promise<SettleResult> => {
         const bill = bills.find(b => b.id === share.billId)
         if (!bill) return { title: share.title, error: new Error('Bill missing') }
         const { error, payment } = await recordPayment(bill, {

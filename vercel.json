@@ -17,6 +17,9 @@
     },
     "api/widget-data.ts": {
       "maxDuration": 10
+    },
+    "api/chat.ts": {
+      "maxDuration": 30
     }
   },
   "crons": [

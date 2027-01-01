@@ -1,7 +1,7 @@
 // Framework-free correctness check for src/utils/split.ts money math.
 // Usage: npx tsx scripts/test-split-math.ts
 import assert from 'node:assert/strict'
-import { itemShares, billBalances, settle, personPosition, findSelf, myTotalPosition, myPeopleTotals, paymentDelta } from '../src/utils/split'
+import { itemShares, billBalances, settle, personPosition, findSelf, myTotalPosition, myPeopleTotals, paymentDelta, spreadPayment, paymentHistory } from '../src/utils/split'
 import type { SplitPerson, SplitItem, SplitPayment } from '../src/types'
 import { appBaseUrl } from '../api/split-notify'
 
@@ -442,3 +442,47 @@ console.log('payment input math OK')
 }
 
 console.log('undo commutes OK')
+
+// 17. Part-paying a person's total: ₹10,000 owed over two bills, ₹5,000 handed over.
+{
+  const people: SplitPerson[] = [
+    { id: 'me', name: 'Anuj', email: 'me@x.com' },
+    { id: 'c', name: 'Charchit' },
+  ]
+  const bill = (id: string, amount: number, payer: string, payments: SplitPayment[] = []) => ({
+    id, user_id: 'u', title: id, bill_date: '2026-08-01', trip: null, people, payments, created_at: '',
+    items: [{ id, label: id, amount, payer_id: payer, mode: 'equal' as const, participant_ids: ['me', 'c'], exact: {} }],
+  })
+  // Newest first, as fetched: I owe 7000 + 4000, and am owed 1000 -> net 10,000.
+  const bills = [bill('new', 14000, 'c'), bill('mine', 2000, 'me'), bill('old', 8000, 'c')]
+  const totals = (bs: typeof bills) => myPeopleTotals(bs, 'me@x.com')[0]
+  assert.equal(totals(bills).net, -10000)
+
+  const post = (amount: number, paid_on: string, bs: typeof bills) => {
+    const parts = spreadPayment(totals(bs), amount)
+    return bs.map(b => ({
+      ...b,
+      payments: [...b.payments, ...parts.filter(p => p.billId === b.id).map(p =>
+        ({ id: `${b.id}-${paid_on}`, from_id: p.from_id, to_id: p.to_id, amount: Math.abs(p.net), paid_on }))],
+    }))
+  }
+
+  assert.deepEqual(spreadPayment(totals(bills), 5000).map(p => [p.billId, p.net]), [['old', -4000], ['new', -1000]])
+  const half = post(5000, '2026-09-01', bills)
+  assert.equal(totals(half).net, -5000)
+  assert.deepEqual(paymentHistory(half, 'me@x.com', 'charchit'),
+    [{ date: '2026-09-01', iPaid: true, amount: 5000, titles: ['new', 'old'] }])
+
+  // A second instalment gets its own row; overpaying stops at the net.
+  const full = post(99999, '2026-09-05', half)
+  assert.equal(totals(full).net, 0)
+  assert.deepEqual(paymentHistory(full, 'me@x.com', 'charchit').map(h => h.amount), [5000, 5000])
+
+  // Paise survive, an undone payment leaves no row, strangers see nothing.
+  assert.equal(totals(post(0.07, '2026-09-01', bills)).net, -9999.93)
+  const undone = half.map(b => ({ ...b, payments: b.payments.flatMap(p => [p, { ...p, id: 'u', amount: -p.amount }]) }))
+  assert.deepEqual(paymentHistory(undone, 'me@x.com', 'charchit'), [])
+  assert.deepEqual(paymentHistory(half, 'stranger@x.com', 'charchit'), [])
+}
+
+console.log('lump-sum part payment OK')

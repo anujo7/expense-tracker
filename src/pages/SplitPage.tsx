@@ -8,6 +8,7 @@ import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { SplitBillModal, BillSummary } from '../components/split/SplitBillModal'
+import { PartialPay } from '../components/split/PartialPay'
 import { fireSettleUndoToast, type SettledEntry } from '../components/split/SettleUndoToast'
 import { useSplitBills } from '../hooks/useSplitBills'
 import { useAuth } from '../hooks/useAuth'
@@ -75,9 +76,11 @@ function PositionTotals({ pos, compact }: { pos: MyPosition; compact?: boolean }
 function PeopleTotals({
   people,
   onSettleAll,
+  onPayPart,
 }: {
   people: PersonTotal[]
   onSettleAll: (person: PersonTotal) => void
+  onPayPart: (person: PersonTotal, amount: number) => Promise<unknown>
 }) {
   const [openKey, setOpenKey] = useState<string | null>(null)
   if (people.length === 0) return null
@@ -131,6 +134,7 @@ function PeopleTotals({
                     </span>
                   </div>
                 ))}
+                <PartialPay net={p.net} onPay={amount => onPayPart(p, amount)} />
                 <Button size="sm" variant="secondary" className="mt-1" onClick={() => onSettleAll(p)}>
                   <Check size={13} />
                   Settle all {p.bills.length === 1 ? 'of it' : `${p.bills.length} bills`}
@@ -207,16 +211,21 @@ export function SplitPage() {
   const handleSettleAll = async () => {
     if (!settlingPerson) return
     setSettleLoading(true)
-    const { name, results } = await settleAll(settlingPerson.key, user?.email)
+    await settlePerson(settlingPerson)
     setSettleLoading(false)
     setSettlingPerson(null)
+  }
+
+  // No amount means everything that is open.
+  const settlePerson = async (person: PersonTotal, amount?: number) => {
+    const { name, results } = await settleAll(person.key, user?.email, amount)
 
     if (results.length === 0) return toast('Nothing left to settle')
     const failed = results.filter(r => r.error)
     if (failed.length) toast.error(`Could not settle: ${failed.map(r => r.title).join(', ')}`)
 
     const done = results.filter(r => !r.error && r.bill && r.payment) as SettledEntry[]
-    fireSettleUndoToast(name ?? settlingPerson.name, done, recordPayment)
+    fireSettleUndoToast(name ?? person.name, done, recordPayment, amount !== undefined)
   }
 
   const handleNotify = async (bill: SplitBill) => {
@@ -267,7 +276,7 @@ export function SplitPage() {
         />
       ) : (
         <div className="space-y-6">
-          <PeopleTotals people={peopleTotals} onSettleAll={setSettlingPerson} />
+          <PeopleTotals people={peopleTotals} onSettleAll={setSettlingPerson} onPayPart={settlePerson} />
 
           {groups.map(group => (
             <div key={group.trip || '__loose'} className="space-y-3">

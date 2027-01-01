@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, Receipt, BarChart3, Settings, Users } from 'lucide-react'
+import { LayoutDashboard, Receipt, BarChart3, Settings, Users, Sparkles } from 'lucide-react'
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Home' },
   { to: '/expenses', icon: Receipt, label: 'Expenses' },
   { to: '/split', icon: Users, label: 'Split' },
   { to: '/summary', icon: BarChart3, label: 'Summary' },
+  { to: '/chat', icon: Sparkles, label: 'AI' },
   { to: '/settings', icon: Settings, label: 'Settings' },
 ]
 

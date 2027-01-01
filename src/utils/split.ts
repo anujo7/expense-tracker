@@ -201,6 +201,10 @@ export function paymentDelta(typed: string, max: number, already = 0): number {
   return value - already
 }
 
+// People are matched across bills by email, or name when they have none,
+// because person ids are only unique within a bill.
+const keyOf = (p: SplitPerson) => p.email?.trim().toLowerCase() || p.name.trim().toLowerCase()
+
 export interface PersonBillShare {
   billId: string
   title: string
@@ -218,8 +222,7 @@ export interface PersonTotal {
 }
 
 // What is still unsettled between you and each other person, across bills,
-// with the per-bill breakdown behind each total. People are keyed by email
-// (name when they have none) because person ids are only unique within a bill.
+// with the per-bill breakdown behind each total.
 export function myPeopleTotals(bills: SplitBill[], email?: string | null): PersonTotal[] {
   const byPerson = new Map<string, { name: string; paise: number; bills: PersonBillShare[] }>()
 
@@ -235,7 +238,7 @@ export function myPeopleTotals(bills: SplitBill[], email?: string | null): Perso
       const other = bill.people.find((p) => p.id === (theyOweMe ? s.from_id : s.to_id))
       if (!other) continue
 
-      const key = other.email?.trim().toLowerCase() || other.name.trim().toLowerCase()
+      const key = keyOf(other)
       const entry = byPerson.get(key) ?? { name: other.name, paise: 0, bills: [] }
       const paise = Math.round(s.remaining * 100) * (theyOweMe ? 1 : -1)
       entry.paise += paise
@@ -255,4 +258,61 @@ export function myPeopleTotals(bills: SplitBill[], email?: string | null): Perso
     .map(([key, v]) => ({ key, name: v.name, net: v.paise / 100, bills: v.bills }))
     .filter((p) => p.bills.length > 0)
     .sort((a, b) => Math.abs(b.net) - Math.abs(a.net))
+}
+
+// Spread one lump sum over the open tabs that run the same way as the total,
+// oldest first. Tabs running the other way are untouched, so the total drops by
+// exactly `amount`. Bills arrive newest first, hence the reverse.
+export function spreadPayment(person: PersonTotal, amount: number): PersonBillShare[] {
+  const sign = Math.sign(person.net)
+  let left = Math.min(Math.round(amount * 100), Math.round(Math.abs(person.net) * 100))
+  const parts: PersonBillShare[] = []
+  for (const tab of [...person.bills].reverse()) {
+    if (left <= 0) break
+    if (Math.sign(tab.net) !== sign) continue
+    const paise = Math.min(left, Math.round(Math.abs(tab.net) * 100))
+    left -= paise
+    parts.push({ ...tab, net: (sign * paise) / 100 })
+  }
+  return parts
+}
+
+export interface PaymentDay {
+  date: string
+  iPaid: boolean
+  amount: number  // negative when a correction outweighs that day's payments
+  titles: string[]
+}
+
+// Money handed over between you and one person, newest first.
+// ponytail: grouped per day and direction, which folds a lump sum back into one
+// row and cancels same-day undos; store a batch id on payments if two separate
+// payments on one day ever need their own rows.
+export function paymentHistory(bills: SplitBill[], email: string | null | undefined, key: string): PaymentDay[] {
+  const days = new Map<string, { date: string; iPaid: boolean; byBill: Map<string, { title: string; paise: number }> }>()
+
+  for (const bill of bills) {
+    const self = findSelf(bill.people, email)
+    const other = bill.people.find(p => p.id !== self?.id && keyOf(p) === key)
+    if (!self || !other) continue
+
+    for (const p of bill.payments ?? []) {
+      const iPaid = p.from_id === self.id && p.to_id === other.id
+      if (!iPaid && !(p.from_id === other.id && p.to_id === self.id)) continue
+      const dayKey = `${p.paid_on}|${iPaid}`
+      const day = days.get(dayKey) ?? { date: p.paid_on, iPaid, byBill: new Map() }
+      const entry = day.byBill.get(bill.id) ?? { title: bill.title, paise: 0 }
+      entry.paise += Math.round(p.amount * 100)
+      day.byBill.set(bill.id, entry)
+      days.set(dayKey, day)
+    }
+  }
+
+  return [...days.values()]
+    .map(({ date, iPaid, byBill }) => {
+      const kept = [...byBill.values()].filter(b => b.paise !== 0)
+      return { date, iPaid, amount: kept.reduce((a, b) => a + b.paise, 0) / 100, titles: kept.map(b => b.title) }
+    })
+    .filter(d => d.titles.length > 0)
+    .sort((a, b) => b.date.localeCompare(a.date))
 }

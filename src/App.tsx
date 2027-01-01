@@ -9,7 +9,7 @@ import { SplitPage } from './pages/SplitPage'
 import { SplitPersonPage } from './pages/SplitPersonPage'
 import { SummaryPage } from './pages/SummaryPage'
 import { SettingsPage } from './pages/SettingsPage'
-import { AnimatedAIChat } from './components/ui/animated-ai-chat'
+import { ChatPage } from './pages/ChatPage'
 import type { ReactNode } from 'react'
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -65,16 +65,9 @@ function AppRoutes() {
         <Route path="/split" element={<SplitPage />} />
         <Route path="/split/person/:key" element={<SplitPersonPage />} />
         <Route path="/summary" element={<SummaryPage />} />
+        <Route path="/chat" element={<ChatPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
-      <Route
-        path="/chat"
-        element={
-          <div className="flex w-screen overflow-x-hidden bg-[#0A0A0B]">
-            <AnimatedAIChat />
-          </div>
-        }
-      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

@@ -2,13 +2,15 @@
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY
 const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'deepseek/deepseek-chat:free'
 
-export async function generateAIInsights(prompt) {
+// messages: [{ role: 'system' | 'user' | 'assistant', content: string }]
+// Returns the reply text, or null when unconfigured or the call fails.
+export async function chatCompletion(messages, { maxTokens = 300, timeoutMs = 12000 } = {}) {
   if (!OPENROUTER_API_KEY) return null
 
   try {
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(timeoutMs),
       headers: {
         Authorization: `Bearer ${OPENROUTER_API_KEY}`,
         'Content-Type': 'application/json',
@@ -17,14 +19,8 @@ export async function generateAIInsights(prompt) {
       },
       body: JSON.stringify({
         model: OPENROUTER_MODEL,
-        messages: [
-          {
-            role: 'system',
-            content: 'You are a personal finance assistant. Give concise, actionable insights in 2-3 short bullet points. Use plain text only, no markdown, no bold. Keep it under 180 words. Be direct and slightly witty.',
-          },
-          { role: 'user', content: prompt },
-        ],
-        max_tokens: 300,
+        messages,
+        max_tokens: maxTokens,
         temperature: 0.7,
       }),
     })
@@ -40,4 +36,14 @@ export async function generateAIInsights(prompt) {
     console.error('OpenRouter failed:', err)
     return null
   }
+}
+
+export function generateAIInsights(prompt) {
+  return chatCompletion([
+    {
+      role: 'system',
+      content: 'You are a personal finance assistant. Give concise, actionable insights in 2-3 short bullet points. Use plain text only, no markdown, no bold. Keep it under 180 words. Be direct and slightly witty.',
+    },
+    { role: 'user', content: prompt },
+  ])
 }

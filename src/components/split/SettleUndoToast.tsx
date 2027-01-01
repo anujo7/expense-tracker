@@ -37,7 +37,8 @@ async function undo(entries: SettledEntry[], recordPayment: RecordPayment) {
 export function fireSettleUndoToast(
   name: string,
   entries: SettledEntry[],
-  recordPayment: RecordPayment
+  recordPayment: RecordPayment,
+  partial = false
 ) {
   if (entries.length === 0) return
   const total = entries.reduce((sum, e) => sum + Math.abs(e.payment.amount), 0)
@@ -48,6 +49,8 @@ export function fireSettleUndoToast(
         <span className="text-sm text-white/80">
           {entries.length === 1 ? (
             <>Paid <span className="font-semibold text-white">{formatINR(total)}</span> · {entries[0].title}</>
+          ) : partial ? (
+            <>Recorded <span className="font-semibold text-white">{formatINR(total)}</span> with {name} · {entries.length} bills</>
           ) : (
             <>Settled up with <span className="font-semibold text-white">{name}</span> · {entries.length} bills</>
           )}
