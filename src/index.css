@@ -134,5 +134,5 @@ input[type="number"] {
   background-position: center top;
   mask-image: radial-gradient(ellipse 60% 100% at 50% 0, #000, transparent 90%);
 }
-@keyframes budget-breathe { 50% { opacity: 0.68; transform: scaleY(0.86); } }
-@media (prefers-reduced-motion: no-preference) { .budget-light::before { animation: budget-breathe 14s ease-in-out infinite; } }
+@keyframes budget-breathe { 50% { opacity: 0.35; transform: scaleY(0.65); } }
+@media (prefers-reduced-motion: no-preference) { .budget-light::before { animation: budget-breathe 8s ease-in-out infinite; } }

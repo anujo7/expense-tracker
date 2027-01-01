@@ -22,7 +22,7 @@ export function BudgetCard({ spent, budget }: BudgetCardProps) {
 
   return (
     <>
-      {budget > 0 && <div className="budget-light" style={{ '--light': light } as CSSProperties} aria-hidden />}
+      <div className="budget-light" style={{ '--light': light } as CSSProperties} aria-hidden />
       <div className="relative z-10">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-sm text-muted">Spent this month</h2>
