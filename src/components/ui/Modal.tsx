@@ -24,9 +24,23 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
     const overflow = document.body.style.overflow
     root.inert = true // modals portal to <body>, so this keeps focus off the page behind
     document.body.style.overflow = 'hidden'
-    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus()
+    // data-autofocus, not autoFocus: that one runs before the opener is captured above.
+    const panel = panelRef.current!
+    ;(panel.querySelector<HTMLElement>('[data-autofocus]') ?? panel).focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && panelRef.current?.contains(document.activeElement)) closeRef.current()
+      const active = document.activeElement
+      if (active !== document.body && !panel.contains(active)) return
+      if (e.key === 'Escape') closeRef.current()
+      if (e.key !== 'Tab') return
+      const fields = panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)',
+      )
+      const first = fields[0], last = fields[fields.length - 1]
+      const outside = active === document.body || active === panel
+      if (e.shiftKey ? outside || active === first : active === document.body || active === last) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      }
     }
     document.addEventListener('keydown', onKey)
     return () => {
@@ -40,7 +54,7 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
   return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
           <motion.div
             className="absolute inset-0 bg-black/75"
             initial={{ opacity: 0 }}
@@ -54,19 +68,19 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            className="relative w-full sm:max-w-lg bg-dark-card border border-dark-border rounded-t-2xl sm:rounded-2xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-6 max-h-[90vh] overflow-y-auto shadow-2xl shadow-black/60"
-            initial={{ opacity: 0, y: 100, scale: 0.95 }}
+            className="relative w-full max-w-lg bg-dark-card border border-dark-border rounded-2xl p-6 max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto"
+            initial={{ opacity: 0, y: 24, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 100, scale: 0.95 }}
+            exit={{ opacity: 0, y: 24, scale: 0.97 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
           >
             <div className="flex items-center justify-between mb-6">
-              <h2 id={titleId} className="text-lg font-semibold text-slate-100">{title}</h2>
+              <h2 id={titleId} className="text-lg font-semibold text-ink">{title}</h2>
               <button
                 type="button"
                 aria-label="Close"
                 onClick={onClose}
-                className="p-2.5 -m-1 rounded-lg text-slate-400 hover:text-white hover:bg-dark-hover transition-colors"
+                className="flex items-center justify-center w-11 h-11 -m-2 rounded-full text-muted hover:text-ink hover:bg-dark-border transition-colors"
               >
                 <X size={20} aria-hidden />
               </button>

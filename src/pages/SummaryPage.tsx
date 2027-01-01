@@ -12,7 +12,6 @@ import {
   format,
 
 } from 'date-fns'
-import { motion } from 'framer-motion'
 import { SpentCard } from '../components/dashboard/SpentCard'
 import { CategoryBreakdown } from '../components/summary/CategoryBreakdown'
 import { SpendingChart } from '../components/summary/SpendingChart'
@@ -83,30 +82,23 @@ export function SummaryPage() {
     amount: (amounts.get(format(date, key)) ?? 0) / 100,
   }))
 
-  const rangeLabel = range === 'week' ? 'This Week' : range === 'month' ? 'This Month' : 'This Year'
+  const rangeLabel = range === 'week' ? 'This week' : range === 'month' ? 'This month' : 'This year'
 
   if (loadError) return <LoadError />
 
   return (
-    <motion.div
-      className="p-4 sm:p-8 max-w-2xl mx-auto space-y-6"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.4 }}
-    >
-      <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white/90 to-white/50">
-        Spending Summary
-      </h1>
+    <div className="p-4 sm:p-8 max-w-2xl mx-auto space-y-6">
+      <h1 className="text-2xl font-semibold tracking-tight text-ink">Spending summary</h1>
 
-      <div className="flex bg-dark-card border border-dark-border rounded-xl p-1">
+      <div role="group" aria-label="Time range" className="flex bg-dark-card border border-dark-border rounded-xl p-1">
         {tabs.map(tab => (
           <button
             key={tab.key}
+            type="button"
+            aria-pressed={range === tab.key}
             onClick={() => setRange(tab.key)}
-            className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
-              range === tab.key
-                ? 'bg-violet-500 text-white shadow-lg shadow-violet-500/20'
-                : 'text-white/30 hover:text-white/60'
+            className={`flex-1 min-h-11 text-sm font-medium rounded-lg transition-colors ${
+              range === tab.key ? 'bg-dark-border text-ink' : 'text-muted hover:text-ink'
             }`}
           >
             {tab.label}
@@ -124,29 +116,19 @@ export function SummaryPage() {
         <>
           <SpentCard total={total} label={rangeLabel} prominent />
 
-          <motion.div
-            className="bg-dark-card border border-dark-border rounded-2xl p-5"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.1 }}
-          >
-            <h3 className="text-sm font-medium text-slate-300 mb-4">
-              {range === 'year' ? 'Monthly Trend' : 'Daily Spending'}
-            </h3>
+          <section className="bg-dark-card border border-dark-border rounded-2xl p-5">
+            <h2 className="text-lg font-semibold tracking-tight text-ink mb-4">
+              {range === 'year' ? 'Monthly trend' : 'Daily spending'}
+            </h2>
             <SpendingChart data={chartData} />
-          </motion.div>
+          </section>
 
-          <motion.div
-            className="bg-dark-card border border-dark-border rounded-2xl p-5"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.2 }}
-          >
-            <h3 className="text-sm font-medium text-slate-300 mb-4">Category Breakdown</h3>
+          <section className="bg-dark-card border border-dark-border rounded-2xl p-5">
+            <h2 className="text-lg font-semibold tracking-tight text-ink mb-4">Category breakdown</h2>
             <CategoryBreakdown data={categoryData} />
-          </motion.div>
+          </section>
         </>
       )}
-    </motion.div>
+    </div>
   )
 }

@@ -20,7 +20,7 @@ export function EmptyState({ title, subtitle, icon }: EmptyStateProps) {
             strokeWidth="1.5"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="text-slate-400"
+            className="text-muted"
             aria-hidden
           >
             <path d="M12 3v18" />
@@ -28,8 +28,8 @@ export function EmptyState({ title, subtitle, icon }: EmptyStateProps) {
           </svg>
         )}
       </div>
-      <p className="text-base font-medium text-slate-100 mb-1">{title}</p>
-      <p className="text-sm text-slate-400">{subtitle}</p>
+      <p className="text-base font-medium text-ink mb-1">{title}</p>
+      <p className="text-sm text-muted">{subtitle}</p>
     </div>
   )
 }

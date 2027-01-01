@@ -1,6 +1,5 @@
 import { useState, useMemo } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
 import { ArrowLeft, Check, Users } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Button } from '../components/ui/Button'
@@ -15,7 +14,7 @@ import { myPeopleTotals, paymentDelta, paymentHistory, type PersonBillShare } fr
 import { formatINR, formatDate } from '../utils/format'
 import type { SplitBill } from '../types'
 
-// One open tab: what it is, which way it runs, and a box to pay part of it.
+// One open tab: what it is, which way it runs, and a field to pay part of it.
 function PersonBillRow({
   share,
   bill,
@@ -41,16 +40,16 @@ function PersonBillRow({
   }
 
   return (
-    <div className="backdrop-blur-xl bg-white/[0.05] border border-white/[0.09] rounded-xl p-4 space-y-3">
-      <div className="flex items-start justify-between gap-2">
+    <div className="bg-dark-card border border-dark-border rounded-2xl p-4 space-y-3">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-white/90 truncate">{share.title}</p>
-          <p className="text-xs text-white/30">
+          <h3 className="text-base font-medium text-ink break-words">{share.title}</h3>
+          <p className="text-sm text-muted">
             {bill ? formatDate(bill.bill_date) : '—'}
             {share.trip && ` · ${share.trip}`}
           </p>
         </div>
-        <span className={`text-sm font-semibold shrink-0 ${iPay ? 'text-amber-400' : 'text-emerald-400'}`}>
+        <span className={`text-base font-semibold text-right shrink-0 ${iPay ? 'text-amber-400' : 'text-emerald-300'}`}>
           {iPay ? 'you owe ' : 'owes you '}
           {formatINR(owed)}
         </span>
@@ -67,12 +66,13 @@ function PersonBillRow({
           onChange={e => setAmount(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && submit(amount)}
           placeholder={`Part of ${formatINR(owed)}`}
-          className="flex-1 min-w-0 bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 text-sm text-white/90 placeholder-white/20 focus:outline-none focus:border-violet-500/50 transition-colors"
+          aria-label={`Amount ${iPay ? 'you paid' : 'you received'} on ${share.title}`}
+          className="flex-1 min-w-0 bg-dark-bg border border-zinc-500 rounded-xl px-3 text-base text-ink placeholder:text-muted focus:border-accent transition-colors"
         />
-        <Button size="sm" variant="secondary" loading={busy} onClick={() => submit(amount)}>
+        <Button size="sm" variant="secondary" loading={busy} onClick={() => submit(amount)} className="shrink-0">
           Pay
         </Button>
-        <Button size="sm" variant="ghost" loading={busy} onClick={() => submit(String(owed))}>
+        <Button size="sm" variant="ghost" loading={busy} onClick={() => submit(String(owed))} className="shrink-0">
           All
         </Button>
       </div>
@@ -134,14 +134,9 @@ export function SplitPersonPage() {
   const square = Math.abs(person?.net ?? 0) < 0.005
 
   return (
-    <motion.div
-      className="p-4 sm:p-8 max-w-2xl mx-auto space-y-4"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.4 }}
-    >
-      <Link to="/split" className="inline-flex items-center gap-1.5 text-sm text-white/40 hover:text-white/70 transition-colors">
-        <ArrowLeft size={14} />
+    <div className="p-4 sm:p-8 max-w-2xl mx-auto space-y-4">
+      <Link to="/split" className="inline-flex items-center gap-1.5 min-h-11 -my-2 text-sm text-muted hover:text-ink transition-colors">
+        <ArrowLeft size={14} aria-hidden />
         Split
       </Link>
 
@@ -151,25 +146,23 @@ export function SplitPersonPage() {
         <EmptyState
           title="Nothing outstanding"
           subtitle="Every bill with this person is settled"
-          icon={<Users size={28} className="text-white/30" />}
+          icon={<Users size={28} className="text-muted" />}
         />
       ) : (
         <>
-          <div className="flex items-end justify-between gap-2">
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white/90 to-white/50 truncate">
-                {person.name}
-              </h1>
-              <p className="text-sm text-white/30">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink break-words">{person.name}</h1>
+
+          <div className="bg-dark-card border border-dark-border rounded-2xl p-4 space-y-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-sm text-muted">
                 {person.bills.length} open {person.bills.length === 1 ? 'tab' : 'tabs'}
               </p>
+              <p className={`text-lg font-semibold tracking-tight text-right ${square ? 'text-muted' : iPay ? 'text-amber-400' : 'text-emerald-300'}`}>
+                {square ? 'square' : `${iPay ? 'you pay ' : 'you collect '}${formatINR(Math.abs(person.net))}`}
+              </p>
             </div>
-            <p className={`text-lg font-semibold shrink-0 ${square ? 'text-white/40' : iPay ? 'text-amber-400' : 'text-emerald-400'}`}>
-              {square ? 'square' : `${iPay ? 'you pay ' : 'you collect '}${formatINR(Math.abs(person.net))}`}
-            </p>
+            <PartialPay net={person.net} onPay={settlePerson} />
           </div>
-
-          <PartialPay net={person.net} onPay={settlePerson} />
 
           <div className="space-y-3">
             {person.bills.map(share => (
@@ -183,35 +176,35 @@ export function SplitPersonPage() {
           </div>
 
           <Button className="w-full" onClick={() => setConfirmOpen(true)}>
-            <Check size={14} />
+            <Check size={14} aria-hidden />
             Settle all {person.bills.length} {person.bills.length === 1 ? 'tab' : 'tabs'}
           </Button>
         </>
       )}
 
       {!loading && history.length > 0 && (
-        <div className="backdrop-blur-xl bg-white/[0.05] border border-white/[0.09] rounded-xl p-4 space-y-2">
-          <div className="flex items-baseline justify-between gap-2 text-xs text-white/40">
-            <h2 className="font-medium">Payment history</h2>
-            <span>
-              {[
-                paidTotal >= 0.005 && `you paid ${formatINR(paidTotal)}`,
-                receivedTotal >= 0.005 && `you received ${formatINR(receivedTotal)}`,
-              ].filter(Boolean).join(' · ')}
-            </span>
-          </div>
-          {history.map(h => (
-            <div key={`${h.date}|${h.iPaid}`} className="flex items-baseline justify-between gap-2 text-sm">
-              <div className="min-w-0">
-                <p className="text-white/70">
-                  {h.iPaid ? 'You paid' : 'You received'}
-                  {h.amount < 0 && ' (correction)'}
-                </p>
-                <p className="text-xs text-white/30 truncate">{formatDate(h.date)} · {h.titles.join(', ')}</p>
+        <div className="bg-dark-card border border-dark-border rounded-2xl p-4">
+          <h2 className="text-lg font-semibold tracking-tight text-ink">Payment history</h2>
+          <p className="text-sm text-muted">
+            {[
+              paidTotal >= 0.005 && `you paid ${formatINR(paidTotal)}`,
+              receivedTotal >= 0.005 && `you received ${formatINR(receivedTotal)}`,
+            ].filter(Boolean).join(' · ')}
+          </p>
+          <div className="mt-2 divide-y divide-dark-border">
+            {history.map(h => (
+              <div key={`${h.date}|${h.iPaid}`} className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
+                <div className="min-w-0">
+                  <p className="text-zinc-200">
+                    {h.iPaid ? 'You paid' : 'You received'}
+                    {h.amount < 0 && ' (correction)'}
+                  </p>
+                  <p className="text-sm text-muted break-words">{formatDate(h.date)} · {h.titles.join(', ')}</p>
+                </div>
+                <span className={`shrink-0 font-semibold ${h.iPaid ? 'text-ink' : 'text-emerald-300'}`}>{formatINR(h.amount)}</span>
               </div>
-              <span className="shrink-0 font-semibold text-white/90">{formatINR(h.amount)}</span>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
 
@@ -220,9 +213,11 @@ export function SplitPersonPage() {
         onClose={() => setConfirmOpen(false)}
         onConfirm={handleSettleAll}
         title="Settle up"
+        confirmLabel="Settle up"
+        confirmVariant="primary"
         message={`Record full payment on every open tab with ${person?.name ?? 'this person'}?`}
         loading={settleLoading}
       />
-    </motion.div>
+    </div>
   )
 }

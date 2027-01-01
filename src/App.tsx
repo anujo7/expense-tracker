@@ -19,7 +19,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   if (loading) {
     return (
       <div className="min-h-screen bg-dark-bg flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
       </div>
     )
   }
@@ -34,7 +34,7 @@ function PublicRoute({ children }: { children: ReactNode }) {
   if (loading) {
     return (
       <div className="min-h-screen bg-dark-bg flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
       </div>
     )
   }
@@ -84,8 +84,8 @@ export default function App() {
             position="top-center"
             toastOptions={{
               style: {
-                background: 'var(--color-dark-hover)',
-                color: '#f1f5f9',
+                background: 'var(--color-dark-card)',
+                color: 'var(--color-ink)',
                 border: '1px solid var(--color-dark-border)',
                 fontSize: '14px',
               },

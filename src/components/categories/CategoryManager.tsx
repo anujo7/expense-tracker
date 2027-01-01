@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { motion } from 'framer-motion'
 import { CategoryIcon } from '../ui/CategoryIcon'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
@@ -27,11 +26,11 @@ export function CategoryManager() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h3 className="text-lg font-semibold text-white/90">Categories</h3>
-          <p className="text-sm text-white/30">Manage your expense categories</p>
+          <h2 className="text-lg font-semibold tracking-tight text-ink">Categories</h2>
+          <p className="text-sm text-muted">Manage your expense categories</p>
         </div>
         <Button size="sm" onClick={() => setShowAdd(true)}>
           <Plus size={16} />
@@ -39,38 +38,30 @@ export function CategoryManager() {
         </Button>
       </div>
 
-      <div className="space-y-2">
-        {categories.map((cat, index) => (
-          <motion.div
-            key={cat.id}
-            className="flex items-center gap-3 p-3.5 backdrop-blur-xl bg-white/[0.05] rounded-xl border border-white/[0.09] hover:bg-white/[0.07] transition-all duration-200 group"
-            initial={{ opacity: 0, y: 5 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: index * 0.03 }}
-          >
+      <ul className="bg-dark-card border border-dark-border rounded-2xl divide-y divide-dark-border">
+        {categories.map(cat => (
+          <li key={cat.id} className="flex items-center gap-3 pl-4 pr-2 py-1">
             <CategoryIcon icon={cat.icon} color={cat.color} size={18} />
-            <span className="text-sm font-medium text-white/90 flex-1">{cat.name}</span>
-            <div
-              className="w-4 h-4 rounded-full border border-white/[0.08]"
-              style={{ backgroundColor: cat.color }}
-            />
-            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-              <button
-                onClick={() => setEditingCategory(cat)}
-                className="p-1.5 rounded-lg text-white/30 hover:text-white/80 hover:bg-white/[0.05] transition-all duration-200"
-              >
-                <Pencil size={14} />
-              </button>
-              <button
-                onClick={() => setDeletingCategory(cat)}
-                className="p-1.5 rounded-lg text-white/30 hover:text-red-400 hover:bg-red-500/10 transition-all duration-200"
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          </motion.div>
+            <span className="text-sm font-medium text-ink flex-1 min-w-0 truncate">{cat.name}</span>
+            <button
+              type="button"
+              onClick={() => setEditingCategory(cat)}
+              aria-label={`Edit ${cat.name}`}
+              className="min-h-11 min-w-11 flex items-center justify-center rounded-full text-muted hover:text-ink hover:bg-dark-border transition-colors"
+            >
+              <Pencil size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeletingCategory(cat)}
+              aria-label={`Delete ${cat.name}`}
+              className="min-h-11 min-w-11 flex items-center justify-center rounded-full text-muted hover:text-red-300 hover:bg-dark-border transition-colors"
+            >
+              <Trash2 size={16} />
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
 
       <CategoryModal isOpen={showAdd} onClose={() => setShowAdd(false)} />
 
@@ -84,10 +75,10 @@ export function CategoryManager() {
         isOpen={!!deletingCategory}
         onClose={() => setDeletingCategory(null)}
         onConfirm={handleDelete}
-        title="Delete Category"
+        title="Delete category"
         message={`Are you sure you want to delete "${deletingCategory?.name}"? Expenses in this category won't be deleted but will become uncategorized.`}
         loading={deleteLoading}
       />
-    </div>
+    </section>
   )
 }

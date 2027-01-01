@@ -73,55 +73,55 @@ export function BillSummary({
 
   return (
     <div className="space-y-2">
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         {balances.map(b => {
           // After payments, so this agrees with the transfer rows below.
           const pos = personPosition(settlements, b.person_id)
           return (
-            <div key={b.person_id} className="flex items-center justify-between text-sm">
-              <span className={b.person_id === selfId ? 'text-white font-medium' : 'text-white/70'}>
+            <div key={b.person_id} className="flex items-baseline justify-between gap-3 text-sm">
+              <span className={`shrink-0 max-w-[40%] break-words ${b.person_id === selfId ? 'text-ink font-medium' : 'text-zinc-200'}`}>
                 {nameOf(b.person_id)}
               </span>
               {pos.remaining >= 0.005 ? (
-                <span className="text-red-400">
+                <span className="min-w-0 text-red-300 text-right">
                   {formatINR(pos.remaining)} owes
                   {pos.paid >= 0.005 && (
-                    <span className="text-white/30"> · {formatINR(pos.paid)} paid</span>
+                    <span className="text-muted"> · {formatINR(pos.paid)} paid</span>
                   )}
                 </span>
               ) : pos.toReceive >= 0.005 ? (
-                <span className="text-emerald-400">
+                <span className="min-w-0 text-emerald-300 text-right">
                   {formatINR(pos.toReceive)} gets back
                   {pos.received >= 0.005 && (
-                    <span className="text-white/30"> · {formatINR(pos.received)} received</span>
+                    <span className="text-muted"> · {formatINR(pos.received)} received</span>
                   )}
                 </span>
               ) : (
-                <span className="text-white/30">settled</span>
+                <span className="text-muted">settled</span>
               )}
             </div>
           )
         })}
       </div>
       {settlements.length > 0 && (
-        <div className="pt-2 mt-2 border-t border-white/[0.06] space-y-2">
+        <div className="pt-2 mt-2 border-t border-dark-border">
           {settlements.map(s => {
             const key = `${s.from_id}>${s.to_id}`
             const done = s.remaining < 0.005
             return (
-              <div key={key} className="space-y-1">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-white/40 truncate">
+              <div key={key}>
+                <div className="flex items-center justify-between gap-2 text-sm min-h-11">
+                  <span className="text-zinc-200 min-w-0 break-words py-1">
                     {nameOf(s.from_id)} → {nameOf(s.to_id)}{' '}
-                    <span className={done ? 'text-emerald-400' : 'text-white/70'}>{formatINR(s.amount)}</span>
+                    <span className={done ? 'text-emerald-300' : 'text-ink'}>{formatINR(s.amount)}</span>
                   </span>
                   {onPay && payingKey !== key && (
-                    <span className="shrink-0 flex items-center gap-2">
+                    <span className="shrink-0 flex items-center -mr-2">
                       {!done && (
                         <button
                           type="button"
                           onClick={() => openPay(key, false, s.remaining)}
-                          className="text-xs text-violet-300 hover:text-violet-200"
+                          className="min-h-11 min-w-11 px-2 text-sm font-medium text-accent hover:text-accent-hover"
                         >
                           Settle up
                         </button>
@@ -130,7 +130,7 @@ export function BillSummary({
                         <button
                           type="button"
                           onClick={() => openPay(key, true, s.paid)}
-                          className="text-xs text-white/40 hover:text-white/80"
+                          className="min-h-11 min-w-11 px-2 text-sm text-muted hover:text-ink"
                         >
                           Edit paid
                         </button>
@@ -139,21 +139,22 @@ export function BillSummary({
                   )}
                 </div>
                 {s.paid > 0 || done ? (
-                  <div className="text-[11px] text-white/30">
+                  <div className="-mt-2 mb-2 text-sm text-muted">
                     paid {formatINR(s.paid)} ·{' '}
                     {done ? (
-                      <span className="text-emerald-400">fully settled</span>
+                      <span className="text-emerald-300">fully settled</span>
                     ) : (
                       <span className="text-amber-400">{formatINR(s.remaining)} left</span>
                     )}
                   </div>
                 ) : null}
                 {payingKey === key && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-white/30">
+                  <div className="flex flex-wrap items-center gap-2 pb-2">
+                    <label htmlFor={`pay-${key}`} className="text-sm text-muted">
                       {editingPaid ? 'total paid' : 'paying'}
-                    </span>
+                    </label>
                     <input
+                      id={`pay-${key}`}
                       type="number"
                       inputMode="decimal"
                       step="0.01"
@@ -166,21 +167,23 @@ export function BillSummary({
                           submitPay(s.from_id, s.to_id, editingPaid ? s.amount : s.remaining, editingPaid ? s.paid : 0)
                         }
                       }}
-                      className="w-24 backdrop-blur-xl bg-white/[0.03] border border-white/[0.08] rounded-lg px-2 py-1 text-xs text-white/90 focus:outline-none focus:border-violet-500/50"
+                      className="w-32 bg-dark-bg border border-zinc-500 rounded-xl px-3 text-base text-ink focus:border-accent"
                     />
                     <button
                       type="button"
+                      aria-label="Save payment"
                       onClick={() => submitPay(s.from_id, s.to_id, editingPaid ? s.amount : s.remaining, editingPaid ? s.paid : 0)}
-                      className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/10"
+                      className="flex items-center justify-center min-h-11 min-w-11 rounded-full text-emerald-300 hover:bg-dark-border"
                     >
-                      <Check size={14} />
+                      <Check size={18} aria-hidden />
                     </button>
                     <button
                       type="button"
+                      aria-label="Cancel"
                       onClick={() => setPayingKey(null)}
-                      className="p-1.5 rounded-lg text-white/30 hover:text-white/70"
+                      className="flex items-center justify-center min-h-11 min-w-11 rounded-full text-muted hover:text-ink hover:bg-dark-border"
                     >
-                      <X size={14} />
+                      <X size={18} aria-hidden />
                     </button>
                   </div>
                 )}
@@ -364,10 +367,10 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={bill ? 'Edit bill' : 'New bill'}>
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3">
           <Input label="Title" value={title} onChange={e => setTitle(e.target.value)} placeholder="Dinner at..." />
           <Input label="Date" type="date" value={billDate} onChange={e => setBillDate(e.target.value)} />
-          <div className="sm:col-span-2">
+          <div>
             <Input
               label="Trip (optional)"
               value={trip}
@@ -385,10 +388,11 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-white/50 mb-2">People</label>
+          <label htmlFor="split-new-person" className="block text-sm font-medium text-zinc-200 mb-2">People</label>
           <div className="relative mb-2">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <input
+                id="split-new-person"
                 type="text"
                 value={newPersonName}
                 onChange={e => setNewPersonName(e.target.value)}
@@ -401,9 +405,9 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
                   }
                   if (e.key === 'Escape') setMatches([])
                 }}
-                placeholder="Name, or start typing to find a user"
+                placeholder="Name, or find a user"
                 autoComplete="off"
-                className="flex-1 min-w-0 backdrop-blur-xl bg-white/[0.03] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white/90 placeholder-white/20 focus:outline-none focus:border-violet-500/50 transition-all duration-200"
+                className="flex-1 min-w-0 bg-dark-bg border border-zinc-500 rounded-xl px-4 text-base text-ink placeholder:text-muted focus:border-accent transition-colors"
               />
               <Button type="button" variant="secondary" onClick={addPerson}>
                 Add
@@ -411,31 +415,55 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
             </div>
 
             {matches.length > 0 && (
-              <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-white/[0.12] bg-[#141416] shadow-2xl shadow-black/60">
+              <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-zinc-700 bg-dark-card">
                 {matches.map(m => (
                   <li key={m.email}>
                     <button
                       type="button"
                       onClick={() => addKnownPerson(m)}
-                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-white/[0.06] focus:bg-white/[0.06] focus:outline-none transition-colors duration-150"
+                      className="flex w-full flex-col items-start justify-center min-h-11 px-3 py-2 text-left hover:bg-dark-border focus:bg-dark-border transition-colors"
                     >
-                      <span className="text-sm text-white/90 truncate">{m.display_name}</span>
-                      <span className="text-xs text-white/35 truncate">{m.email}</span>
+                      <span className="max-w-full text-base text-ink truncate">{m.display_name}</span>
+                      <span className="max-w-full text-sm text-muted truncate">{m.email}</span>
                     </button>
                   </li>
                 ))}
               </ul>
             )}
           </div>
-          <div className="space-y-1.5">
+          <div className="divide-y divide-dark-border">
             {people.map(p => (
-              <div key={p.id} className="flex items-center gap-2">
-                <span className="w-24 shrink-0 truncate text-xs font-medium text-violet-300">
-                  {p.name}
-                  {p.email && p.email.toLowerCase() === user?.email?.toLowerCase() && (
-                    <span className="text-white/30 font-normal"> (you)</span>
-                  )}
-                </span>
+              <div key={p.id} className="py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-sm font-medium text-ink">
+                    {p.name}
+                    {p.email && p.email.toLowerCase() === user?.email?.toLowerCase() && (
+                      <span className="text-muted font-normal"> (you)</span>
+                    )}
+                  </span>
+                  <span className="flex shrink-0 items-center -mr-2.5">
+                    {bill && p.email && p.email === savedEmailOf(p.id) && p.email.toLowerCase() !== user?.email?.toLowerCase() && (
+                      <button
+                        type="button"
+                        onClick={() => sendInvite(p)}
+                        disabled={inviting === p.id}
+                        title="Send them the invite again"
+                        aria-label={`Send ${p.name} the invite again`}
+                        className="flex items-center justify-center min-h-11 min-w-11 rounded-full text-muted hover:text-ink hover:bg-dark-border transition-colors disabled:opacity-50"
+                      >
+                        <Send size={16} aria-hidden />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removePerson(p.id)}
+                      aria-label={`Remove ${p.name}`}
+                      className="flex items-center justify-center min-h-11 min-w-11 rounded-full text-muted hover:text-red-300 hover:bg-dark-border transition-colors"
+                    >
+                      <X size={16} aria-hidden />
+                    </button>
+                  </span>
+                </div>
                 <input
                   type="email"
                   value={p.email ?? ''}
@@ -443,48 +471,46 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
                     setPeople(prev => prev.map(x => (x.id === p.id ? { ...x, email: e.target.value.trim() } : x)))
                   }
                   placeholder="email (optional, to notify)"
-                  className="flex-1 min-w-0 backdrop-blur-xl bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-white/90 placeholder-white/20 focus:outline-none focus:border-violet-500/50 transition-all duration-200"
+                  aria-label={`Email for ${p.name}`}
+                  className="w-full min-w-0 bg-dark-bg border border-zinc-500 rounded-xl px-3 text-base text-ink placeholder:text-muted focus:border-accent transition-colors"
                 />
-                {bill && p.email && p.email === savedEmailOf(p.id) && p.email.toLowerCase() !== user?.email?.toLowerCase() && (
-                  <button
-                    type="button"
-                    onClick={() => sendInvite(p)}
-                    disabled={inviting === p.id}
-                    title="Send them the invite again"
-                    className="shrink-0 p-1.5 rounded-lg text-white/30 hover:text-violet-300 hover:bg-violet-500/10 transition-all duration-200 disabled:opacity-40"
-                  >
-                    <Send size={13} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => removePerson(p.id)}
-                  className="shrink-0 p-1.5 rounded-lg text-white/30 hover:text-red-400 hover:bg-red-500/10 transition-all duration-200"
-                >
-                  <X size={14} />
-                </button>
               </div>
             ))}
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-white/50 mb-2">Items</label>
+          <h3 className="block text-sm font-medium text-zinc-200 mb-2">Items</h3>
           <div className="space-y-3">
             {items.map(item => {
               const shares = itemShares(item)
               const assigned = item.participant_ids.reduce((sum, id) => sum + (item.exact[id] || 0), 0)
               const remaining = item.amount - assigned
               return (
-                <div key={item.id} className="backdrop-blur-xl bg-white/[0.03] border border-white/[0.08] rounded-xl p-3 space-y-3">
-                  <div className="flex gap-2">
+                <div key={item.id} className="border border-dark-border rounded-2xl p-3 space-y-3">
+                  <div className="flex items-center gap-2">
                     <input
                       type="text"
                       value={item.label}
                       onChange={e => updateItem(item.id, { label: e.target.value })}
                       placeholder="Drinks, Food, Tip..."
-                      className="flex-1 min-w-0 backdrop-blur-xl bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 text-sm text-white/90 placeholder-white/20 focus:outline-none focus:border-violet-500/50 transition-all duration-200"
+                      aria-label="Item name"
+                      className="flex-1 min-w-0 bg-dark-bg border border-zinc-500 rounded-xl px-3 text-base text-ink placeholder:text-muted focus:border-accent transition-colors"
                     />
+                    {items.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeItem(item.id)}
+                        aria-label="Remove item"
+                        className="shrink-0 flex items-center justify-center min-h-11 min-w-11 rounded-full text-muted hover:text-red-300 hover:bg-dark-border transition-colors"
+                      >
+                        <Trash2 size={16} aria-hidden />
+                      </button>
+                    )}
+                  </div>
+
+                  <label className="block">
+                    <span className="block text-sm text-zinc-200 mb-1">Amount</span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -492,25 +518,16 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
                       value={item.amount || ''}
                       onChange={e => updateItem(item.id, { amount: parseFloat(e.target.value) || 0 })}
                       placeholder="0.00"
-                      className="w-24 shrink-0 backdrop-blur-xl bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 text-sm text-white/90 placeholder-white/20 focus:outline-none focus:border-violet-500/50 transition-all duration-200"
+                      className="w-full bg-dark-bg border border-zinc-500 rounded-xl px-3 text-base text-ink placeholder:text-muted focus:border-accent transition-colors"
                     />
-                    {items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeItem(item.id)}
-                        className="shrink-0 p-2 rounded-lg text-white/30 hover:text-red-400 hover:bg-red-500/10 transition-all duration-200"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    )}
-                  </div>
+                  </label>
 
-                  <div>
-                    <label className="block text-xs text-white/30 mb-1">Paid by</label>
+                  <label className="block">
+                    <span className="block text-sm text-zinc-200 mb-1">Paid by</span>
                     <select
                       value={item.payer_id}
                       onChange={e => updateItem(item.id, { payer_id: e.target.value })}
-                      className="w-full backdrop-blur-xl bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 text-sm text-white/90 focus:outline-none focus:border-violet-500/50 transition-all duration-200"
+                      className="w-full bg-dark-bg border border-zinc-500 rounded-xl px-3 text-base text-ink focus:border-accent transition-colors"
                     >
                       <option value="">Select payer</option>
                       {people.map(p => (
@@ -519,20 +536,20 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
                         </option>
                       ))}
                     </select>
-                  </div>
+                  </label>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs text-white/30">Split between</label>
+                      <span className="block text-sm text-zinc-200">Split between</span>
                       <button
                         type="button"
                         onClick={() => updateItem(item.id, { participant_ids: people.map(p => p.id) })}
-                        className="text-xs text-violet-300 hover:text-violet-200"
+                        className="min-h-11 min-w-11 -mr-2 px-2 text-sm font-medium text-accent hover:text-accent-hover"
                       >
                         All
                       </button>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-2">
                       {people.map(p => {
                         const active = item.participant_ids.includes(p.id)
                         return (
@@ -540,10 +557,11 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
                             key={p.id}
                             type="button"
                             onClick={() => toggleParticipant(item, p.id)}
-                            className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-all duration-200 ${
+                            aria-pressed={active}
+                            className={`min-h-11 px-4 rounded-full text-sm font-medium border transition-colors ${
                               active
-                                ? 'border-violet-500/50 bg-violet-500/10 text-violet-300'
-                                : 'border-white/[0.08] text-white/40 hover:border-white/[0.15]'
+                                ? 'border-accent bg-dark-border text-ink'
+                                : 'border-zinc-600 text-zinc-200 hover:border-zinc-500'
                             }`}
                           >
                             {p.name}
@@ -559,10 +577,11 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
                         key={mode}
                         type="button"
                         onClick={() => updateItem(item.id, { mode })}
-                        className={`flex-1 py-2 rounded-lg border text-xs font-medium transition-all duration-200 ${
+                        aria-pressed={item.mode === mode}
+                        className={`flex-1 min-h-11 rounded-full border text-sm font-medium transition-colors ${
                           item.mode === mode
-                            ? 'border-violet-500/50 bg-violet-500/10 text-violet-300'
-                            : 'border-white/[0.06] text-white/40 hover:border-white/[0.12]'
+                            ? 'border-accent bg-dark-border text-ink'
+                            : 'border-zinc-600 text-zinc-200 hover:border-zinc-500'
                         }`}
                       >
                         {mode === 'equal' ? 'Equally' : 'Custom'}
@@ -571,24 +590,25 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
                   </div>
 
                   {item.mode === 'exact' ? (
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       {item.participant_ids.map(pid => (
                         <div key={pid} className="flex items-center gap-2">
-                          <span className="flex-1 min-w-0 text-xs text-white/50 truncate">
+                          <span className="flex-1 min-w-0 text-sm text-zinc-200 truncate">
                             {people.find(p => p.id === pid)?.name}
                           </span>
                           <input
                             type="number"
                             inputMode="decimal"
                             step="0.01"
+                            aria-label={`Amount for ${people.find(p => p.id === pid)?.name}`}
                             value={item.exact[pid] ?? ''}
                             onChange={e => updateExact(item, pid, e.target.value)}
                             placeholder="0.00"
-                            className="w-20 shrink-0 backdrop-blur-xl bg-white/[0.03] border border-white/[0.08] rounded-lg px-2 py-1 text-xs text-white/90 placeholder-white/20 focus:outline-none focus:border-violet-500/50 transition-all duration-200"
+                            className="w-28 shrink-0 bg-dark-bg border border-zinc-500 rounded-xl px-3 text-base text-ink placeholder:text-muted focus:border-accent transition-colors"
                           />
                         </div>
                       ))}
-                      <p className={`text-xs text-right ${Math.abs(remaining) < 0.005 ? 'text-emerald-400' : 'text-white/40'}`}>
+                      <p className={`text-sm text-right ${Math.abs(remaining) < 0.005 ? 'text-emerald-300' : 'text-muted'}`}>
                         {remaining >= 0
                           ? `${formatINR(remaining)} left to assign`
                           : `over by ${formatINR(Math.abs(remaining))}`}
@@ -598,13 +618,13 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
                     (item.participant_ids.length > 0 ? (
                       <div className="space-y-0.5">
                         {item.participant_ids.map(pid => (
-                          <p key={pid} className="text-xs text-white/30">
+                          <p key={pid} className="text-sm text-muted break-words">
                             {people.find(p => p.id === pid)?.name}: {formatINR((shares[pid] || 0) / 100)}
                           </p>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-amber-400/80">
+                      <p className="text-sm text-amber-400">
                         Nobody selected — this would be charged entirely to whoever paid.
                       </p>
                     ))
@@ -620,10 +640,10 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
         </div>
 
         {people.length > 0 && items.length > 0 && (
-          <div className="backdrop-blur-xl bg-white/[0.05] border border-white/[0.09] rounded-xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-white/70">Total</span>
-              <span className="text-sm font-semibold text-white/90">{formatINR(billTotal(items))}</span>
+          <div className="border-t border-dark-border pt-4 space-y-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-base font-medium text-zinc-200">Total</span>
+              <span className="text-base font-semibold text-ink">{formatINR(billTotal(items))}</span>
             </div>
             <BillSummary
               people={people}
@@ -634,7 +654,7 @@ export function SplitBillModal({ isOpen, onClose, bill, onSaved }: SplitBillModa
           </div>
         )}
 
-        <div className="flex gap-3 pt-2 pb-1 border-t border-white/[0.06] -mx-6 px-6">
+        <div className="flex gap-3 pt-4 pb-1 border-t border-dark-border -mx-6 px-6">
           <Button variant="secondary" type="button" onClick={onClose} className="flex-1">
             Cancel
           </Button>

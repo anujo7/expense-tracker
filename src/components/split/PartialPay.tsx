@@ -38,9 +38,9 @@ export function PartialPay({ net, onPay }: { net: number; onPay: (amount: number
         value={amount}
         onChange={e => setAmount(e.target.value)}
         placeholder={`Part of ${formatINR(owed)}`}
-        className="flex-1 min-w-0 bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 text-sm text-white/90 placeholder-white/20 focus:outline-none focus:border-violet-500/50 transition-colors"
+        className="flex-1 min-w-0 bg-dark-bg border border-zinc-500 rounded-xl px-3 text-base text-ink placeholder:text-muted focus:border-accent transition-colors"
       />
-      <Button type="submit" size="sm" variant="secondary" loading={busy}>
+      <Button type="submit" size="sm" variant="secondary" loading={busy} className="shrink-0">
         {net < 0 ? 'Pay part' : 'Received part'}
       </Button>
     </form>

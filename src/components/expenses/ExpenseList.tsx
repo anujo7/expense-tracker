@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil, Trash2, Wifi, Banknote } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { format, isSameDay, subDays } from 'date-fns'
 import toast from 'react-hot-toast'
 import { motion, type PanInfo } from 'framer-motion'
@@ -16,75 +16,75 @@ interface ExpenseListProps {
   onUpdate?: () => void
 }
 
-function SwipeableRow({ expense, index, onEdit, onDelete }: {
+function SwipeableRow({ expense, onEdit, onDelete }: {
   expense: Expense
-  index: number
   onEdit: (e: Expense) => void
   onDelete: (e: Expense) => void
 }) {
+  const [dragging, setDragging] = useState(false)
+  const color = expense.category?.color || '#6b7280'
   return (
-    <div className="relative overflow-hidden rounded-xl">
-      <div className="absolute inset-y-0 right-0 flex items-center justify-center w-20 bg-red-500/20 sm:hidden">
-        <Trash2 size={18} className="text-red-300" aria-hidden />
-      </div>
+    <div className="relative overflow-hidden">
+      {dragging && (
+        <div className="absolute inset-y-0 right-0 flex items-center justify-center w-20 bg-red-500/20">
+          <Trash2 size={18} className="text-red-300" aria-hidden />
+        </div>
+      )}
 
       <motion.div
-        className="flex items-center gap-2.5 sm:gap-3 p-3 sm:p-3.5 bg-dark-card rounded-xl border border-dark-border hover:bg-dark-hover transition-colors group relative"
-        initial={{ opacity: 0, y: 5 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: index * 0.03 }}
+        className="relative flex items-center gap-2.5 pl-3 pr-1 py-1 bg-dark-card hover:bg-dark-border transition-colors"
         drag="x"
         dragDirectionLock
         dragSnapToOrigin
         dragConstraints={{ left: -120, right: 0 }}
         dragElastic={0.1}
+        onDragStart={() => setDragging(true)}
         onDragEnd={(_: unknown, info: PanInfo) => {
+          setDragging(false)
           if (info.offset.x < -80) onDelete(expense)
         }}
       >
         <CategoryIcon
           icon={expense.category?.icon || 'tag'}
-          color={expense.category?.color || '#6b7280'}
+          color={color}
           size={18}
+          className="shrink-0"
         />
 
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2">
-            <span className="text-sm font-medium text-slate-100 truncate">
+            <span className="shrink-0 max-w-full truncate text-sm font-medium text-ink">
               {expense.category?.name || 'Uncategorized'}
             </span>
             {expense.note && (
-              <span className="text-xs text-slate-400 truncate">{expense.note}</span>
+              <span className="min-w-0 truncate text-xs text-muted">{expense.note}</span>
             )}
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-slate-400">{formatTime(expense.expense_date)}</span>
-            {expense.payment_mode === 'cash'
-              ? <Banknote size={12} className="text-teal-300" aria-label="Cash" />
-              : <Wifi size={12} className="text-violet-400" aria-label="Online" />}
-          </div>
+          <p className="text-xs text-muted">
+            {formatTime(expense.expense_date)} · {expense.payment_mode === 'cash' ? 'Cash' : 'Online'}
+          </p>
         </div>
 
-        <span className="text-sm font-semibold text-white/90 whitespace-nowrap">
+        <span className="text-sm font-semibold tabular-nums text-ink whitespace-nowrap">
           {formatINR(expense.amount)}
         </span>
 
-        <div className="flex -mr-1 sm:gap-1 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+        <div className="flex shrink-0">
           <button
             type="button"
             aria-label={`Edit ${expense.category?.name || 'expense'}, ${formatINR(expense.amount)}`}
             onClick={() => onEdit(expense)}
-            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
+            className="flex items-center justify-center w-11 h-11 rounded-lg text-muted hover:text-ink transition-colors"
           >
-            <Pencil size={14} />
+            <Pencil size={16} aria-hidden />
           </button>
           <button
             type="button"
             aria-label={`Delete ${expense.category?.name || 'expense'}, ${formatINR(expense.amount)}`}
             onClick={() => onDelete(expense)}
-            className="p-2 rounded-lg text-slate-400 hover:text-red-300 hover:bg-red-500/10 transition-colors"
+            className="flex items-center justify-center w-11 h-11 rounded-lg text-muted hover:text-red-300 transition-colors"
           >
-            <Trash2 size={14} />
+            <Trash2 size={16} aria-hidden />
           </button>
         </div>
       </motion.div>
@@ -149,20 +149,19 @@ export function ExpenseList({ expenses, onUpdate }: ExpenseListProps) {
           const dayTotal = groupExpenses.reduce((sum, e) => sum + e.amount, 0)
           return (
             <div key={dateKey}>
-              <div className="flex items-center justify-between mb-2 px-1">
-                <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">
+              <div className="flex items-baseline justify-between mb-2 px-1">
+                <span className="text-sm font-medium text-muted">
                   {getDayLabel(dateKey)}
                 </span>
-                <span className="text-xs font-medium text-slate-400">
+                <span className="text-sm font-medium tabular-nums text-muted">
                   {formatINR(dayTotal)}
                 </span>
               </div>
-              <div className="space-y-2">
-                {groupExpenses.map((expense, index) => (
+              <div className="bg-dark-card border border-dark-border rounded-2xl overflow-hidden divide-y divide-dark-border">
+                {groupExpenses.map(expense => (
                   <SwipeableRow
                     key={expense.id}
                     expense={expense}
-                    index={index}
                     onEdit={setEditingExpense}
                     onDelete={setDeletingExpense}
                   />
@@ -184,7 +183,7 @@ export function ExpenseList({ expenses, onUpdate }: ExpenseListProps) {
         isOpen={!!deletingExpense}
         onClose={() => setDeletingExpense(null)}
         onConfirm={handleDelete}
-        title="Delete Expense"
+        title="Delete expense"
         message={`Are you sure you want to delete this ${formatINR(deletingExpense?.amount || 0)} expense?`}
         loading={deleteLoading}
       />

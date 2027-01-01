@@ -55,7 +55,7 @@ export function CategoryModal({ isOpen, onClose, category }: CategoryModalProps)
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={category ? 'Edit Category' : 'New Category'}>
+    <Modal isOpen={isOpen} onClose={onClose} title={category ? 'Edit category' : 'New category'}>
       <form onSubmit={handleSubmit} className="space-y-5">
         <Input
           label="Name"
@@ -63,38 +63,43 @@ export function CategoryModal({ isOpen, onClose, category }: CategoryModalProps)
           placeholder="e.g. Groceries"
           value={form.name}
           onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-          autoFocus
+          data-autofocus
         />
 
         <div>
-          <label className="block text-sm font-medium text-white/50 mb-2">Color</label>
-          <div className="flex flex-wrap gap-2">
+          <p id="cat-color" className="block text-sm font-medium text-zinc-200 mb-2">Color</p>
+          <div role="group" aria-labelledby="cat-color" className="flex flex-wrap gap-1">
             {CATEGORY_COLORS.map(color => (
               <button
                 key={color}
                 type="button"
                 onClick={() => setForm(f => ({ ...f, color }))}
-                className={`w-8 h-8 rounded-full border-2 transition-all duration-200 ${
-                  form.color === color ? 'border-white scale-110' : 'border-transparent'
+                aria-label={`Color ${color}`}
+                aria-pressed={form.color === color}
+                className={`min-h-11 min-w-11 flex items-center justify-center rounded-full ${
+                  form.color === color ? 'ring-2 ring-accent' : ''
                 }`}
-                style={{ backgroundColor: color }}
-              />
+              >
+                <span className="block size-7 rounded-full" style={{ backgroundColor: color }} />
+              </button>
             ))}
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-white/50 mb-2">Icon</label>
-          <div className="grid grid-cols-5 gap-2 max-h-40 overflow-y-auto">
+          <p id="cat-icon" className="block text-sm font-medium text-zinc-200 mb-2">Icon</p>
+          <div role="group" aria-labelledby="cat-icon" className="grid grid-cols-5 gap-2 max-h-48 overflow-y-auto p-1">
             {CATEGORY_ICONS.map(icon => (
               <button
                 key={icon}
                 type="button"
                 onClick={() => setForm(f => ({ ...f, icon }))}
-                className={`flex items-center justify-center p-2 rounded-xl border transition-all duration-200 ${
+                aria-label={`Icon ${icon}`}
+                aria-pressed={form.icon === icon}
+                className={`min-h-11 min-w-11 flex items-center justify-center rounded-xl border transition-colors ${
                   form.icon === icon
-                    ? 'border-violet-500/50 bg-violet-500/10'
-                    : 'border-white/[0.06] hover:border-white/[0.12]'
+                    ? 'border-transparent bg-dark-border ring-2 ring-accent'
+                    : 'border-dark-border hover:bg-dark-border'
                 }`}
               >
                 <CategoryIcon icon={icon} color={form.color} size={18} />

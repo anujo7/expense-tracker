@@ -40,21 +40,21 @@ export function fireSettleUndoToast(
 
   toast.custom(
     () => (
-      <div className="flex items-center gap-3 backdrop-blur-xl bg-white/[0.07] border border-white/[0.09] rounded-xl px-4 py-3">
-        <span className="text-sm text-white/80">
+      <div className="flex items-center gap-3 bg-dark-card border border-dark-border rounded-2xl pl-4 pr-2 py-1">
+        <span className="text-sm text-zinc-200 py-2">
           {entries.length === 1 ? (
-            <>Paid <span className="font-semibold text-white">{formatINR(total)}</span> · {entries[0].title}</>
+            <>Paid <span className="font-semibold text-ink">{formatINR(total)}</span> · {entries[0].title}</>
           ) : partial ? (
-            <>Recorded <span className="font-semibold text-white">{formatINR(total)}</span> with {name} · {entries.length} bills</>
+            <>Recorded <span className="font-semibold text-ink">{formatINR(total)}</span> with {name} · {entries.length} bills</>
           ) : (
-            <>Settled up with <span className="font-semibold text-white">{name}</span> · {entries.length} bills</>
+            <>Settled up with <span className="font-semibold text-ink">{name}</span> · {entries.length} bills</>
           )}
         </span>
         <button
           onClick={() => undo(entries, recordPayments)}
-          className="shrink-0 flex items-center gap-1 text-sm font-medium text-violet-300 hover:text-violet-200"
+          className="shrink-0 flex items-center justify-center gap-1 min-h-11 min-w-11 px-2 text-sm font-medium text-accent hover:text-accent-hover"
         >
-          <Undo2 size={14} />
+          <Undo2 size={14} aria-hidden />
           Undo
         </button>
       </div>

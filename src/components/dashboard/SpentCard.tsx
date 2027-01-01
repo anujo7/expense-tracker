@@ -9,14 +9,17 @@ interface SpentCardProps {
 }
 
 export function SpentCard({ total, label, prominent, change }: SpentCardProps) {
+  const amount = formatINR(total)
+  const dot = amount.lastIndexOf('.')
   return (
-    <div className={`min-w-0 bg-dark-card border border-dark-border rounded-2xl ${prominent ? 'p-5' : 'p-3.5 sm:p-4'}`}>
-      <h3 className="text-xs font-medium text-slate-400 mb-1">{label}</h3>
-      <p className={`font-semibold tabular-nums break-words text-slate-100 ${prominent ? 'text-2xl' : 'text-lg'}`}>
-        {formatINR(total)}
+    <div className="min-w-0">
+      <h3 className="text-sm text-muted mb-1">{label}</h3>
+      <p className={`font-semibold tracking-tight tabular-nums break-words text-ink ${prominent ? 'text-3xl' : 'text-lg'}`}>
+        {amount.slice(0, dot)}
+        <span className={`font-medium ${prominent ? 'text-xl' : 'text-sm'}`}>{amount.slice(dot)}</span>
       </p>
       {change !== undefined && (
-        <p className={`text-xs mt-1 ${change > 0 ? 'text-red-300' : 'text-teal-300'}`}>
+        <p className={`text-xs mt-1 ${change > 0 ? 'text-red-300' : 'text-emerald-300'}`}>
           This month {change > 0 ? '↑' : '↓'} {Math.abs(change).toFixed(1)}%
         </p>
       )}

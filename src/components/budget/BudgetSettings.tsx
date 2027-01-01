@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
-import { motion } from 'framer-motion'
 import { Input } from '../ui/Input'
 import { Button } from '../ui/Button'
 import { CategoryIcon } from '../ui/CategoryIcon'
@@ -60,84 +59,75 @@ export function BudgetSettings({ expenses }: BudgetSettingsProps) {
       .reduce((sum, e) => sum + e.amount, 0)
 
   return (
-    <div className="space-y-6">
+    <section className="space-y-3">
       <div>
-        <h3 className="text-lg font-semibold text-white/90 mb-1">Budget for {getMonthLabel(currentMonth)}</h3>
-        <p className="text-sm text-white/45 mb-4">Set your spending limits</p>
+        <h2 className="text-lg font-semibold tracking-tight text-ink">Budget for {getMonthLabel(currentMonth)}</h2>
+        <p className="text-sm text-muted">Set your spending limits</p>
       </div>
 
-      <motion.div
-        className="backdrop-blur-xl bg-white/[0.05] border border-white/[0.09] rounded-2xl p-5 space-y-4"
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-      >
-        <h4 className="text-sm font-medium text-white/60">Overall Monthly Budget</h4>
-        <div className="flex gap-3">
-          <Input
-            type="number"
-            inputMode="decimal"
-            placeholder="e.g. 30000"
-            value={totalInput}
-            onChange={e => setTotalInput(e.target.value)}
-            className="flex-1"
-          />
-          <Button onClick={handleSaveTotal} loading={saving === 'total'}>
-            Save
-          </Button>
+      <div className="bg-dark-card border border-dark-border rounded-2xl divide-y divide-dark-border">
+        <div className="p-4 space-y-3">
+          <h3 className="text-sm font-medium text-zinc-200">Overall monthly budget</h3>
+          <div className="flex gap-3">
+            <Input
+              type="number"
+              inputMode="decimal"
+              placeholder="e.g. 30000"
+              aria-label="Overall monthly budget"
+              value={totalInput}
+              onChange={e => setTotalInput(e.target.value)}
+              className="flex-1"
+            />
+            <Button onClick={handleSaveTotal} loading={saving === 'total'}>
+              Save
+            </Button>
+          </div>
         </div>
-      </motion.div>
 
-      <motion.div
-        className="backdrop-blur-xl bg-white/[0.05] border border-white/[0.09] rounded-2xl p-5 space-y-4"
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.1 }}
-      >
-        <h4 className="text-sm font-medium text-white/60">Per-Category Budgets</h4>
-        <div className="space-y-3">
-          {categories.map(cat => {
-            const catBudget = categoryBudgets.find(cb => cb.category_id === cat.id)
-            const spent = getSpentForCategory(cat.id)
-            const budgetVal = catBudget?.budget_amount || 0
-            const inputVal = catInputs[cat.id] ?? (catBudget?.budget_amount?.toString() || '')
+        {categories.map(cat => {
+          const catBudget = categoryBudgets.find(cb => cb.category_id === cat.id)
+          const spent = getSpentForCategory(cat.id)
+          const budgetVal = catBudget?.budget_amount || 0
+          const inputVal = catInputs[cat.id] ?? (catBudget?.budget_amount?.toString() || '')
 
-            return (
-              <div key={cat.id} className="space-y-2">
-                <div className="flex items-center gap-3">
-                  <CategoryIcon icon={cat.icon} color={cat.color} size={16} />
-                  <span className="text-sm text-white/60 flex-1">{cat.name}</span>
-                  {budgetVal > 0 && (
-                    <span className="text-xs text-white/30">
-                      {formatINR(spent)} / {formatINR(budgetVal)}
-                    </span>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <Input
-                    type="number"
-                    inputMode="decimal"
-                    placeholder="No limit"
-                    value={inputVal}
-                    onChange={e =>
-                      setCatInputs(prev => ({ ...prev, [cat.id]: e.target.value }))
-                    }
-                    className="flex-1"
-                  />
-                  <Button
-                    size="sm"
-                    onClick={() => handleSaveCategoryBudget(cat.id)}
-                    loading={saving === cat.id}
-                  >
-                    Set
-                  </Button>
-                </div>
-                {budgetVal > 0 && <ProgressBar value={spent} max={budgetVal} />}
+          return (
+            <div key={cat.id} className="p-4 space-y-3">
+              <div className="flex items-center gap-3">
+                <CategoryIcon icon={cat.icon} color={cat.color} size={16} />
+                <span className="text-sm text-zinc-200 flex-1">{cat.name}</span>
+                {budgetVal > 0 && (
+                  <span className="text-xs text-muted">
+                    {formatINR(spent)} / {formatINR(budgetVal)}
+                  </span>
+                )}
               </div>
-            )
-          })}
-        </div>
-      </motion.div>
-    </div>
+              <div className="flex gap-2">
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  placeholder="No limit"
+                  aria-label={`${cat.name} budget`}
+                  value={inputVal}
+                  onChange={e =>
+                    setCatInputs(prev => ({ ...prev, [cat.id]: e.target.value }))
+                  }
+                  className="flex-1"
+                />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label={`Set ${cat.name} budget`}
+                  onClick={() => handleSaveCategoryBudget(cat.id)}
+                  loading={saving === cat.id}
+                >
+                  Set
+                </Button>
+              </div>
+              {budgetVal > 0 && <ProgressBar value={spent} max={budgetVal} />}
+            </div>
+          )
+        })}
+      </div>
+    </section>
   )
 }

@@ -16,19 +16,19 @@ export function Button({
   disabled,
   ...props
 }: ButtonProps) {
-  const base = 'inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none'
+  const base = 'inline-flex items-center whitespace-nowrap justify-center font-medium rounded-full transition-colors duration-200 active:scale-[0.97] disabled:pointer-events-none disabled:text-muted disabled:bg-dark-card'
 
   const variants = {
-    primary: 'bg-violet-500 text-white hover:bg-violet-600',
-    secondary: 'bg-dark-hover text-slate-200 border border-dark-border hover:text-white hover:border-slate-500',
-    danger: 'bg-red-500/10 text-red-300 border border-red-500/30 hover:bg-red-500/20',
-    ghost: 'text-slate-400 hover:text-white hover:bg-dark-hover',
+    primary: 'btn-pill',
+    secondary: 'bg-dark-border text-zinc-200 hover:text-ink hover:bg-zinc-700',
+    danger: 'bg-red-500/10 text-red-300 border border-red-400/40 hover:bg-red-500/20',
+    ghost: 'text-muted hover:text-ink hover:bg-dark-border',
   }
 
   const sizes = {
-    sm: 'px-3 py-1.5 text-sm gap-1.5',
-    md: 'px-4 py-2.5 text-sm gap-2',
-    lg: 'px-6 py-3 text-base gap-2',
+    sm: 'px-4 min-h-11 text-sm gap-1.5',
+    md: 'px-5 min-h-11 text-base gap-2',
+    lg: 'px-6 min-h-12 text-base gap-2',
   }
 
   return (

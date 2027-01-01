@@ -1,8 +1,6 @@
 import { LoadError } from '../components/ui/LoadError'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
-import { motion } from 'framer-motion'
 import { SpentCard } from '../components/dashboard/SpentCard'
 import { BudgetCard } from '../components/dashboard/BudgetCard'
 import { ExpenseList } from '../components/expenses/ExpenseList'
@@ -87,19 +85,16 @@ export function DashboardPage() {
   if (loadError || lastFailed || budgetFailed) return <LoadError />
 
   return (
-    <motion.div
-      className="p-4 pb-12 sm:p-8 sm:pb-24 max-w-2xl mx-auto space-y-6"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.4 }}
-    >
-      <header>
-        <h1 className="text-2xl font-bold text-white">Dashboard</h1>
-        <p className="text-sm text-slate-400">{format(now, 'MMMM yyyy')}</p>
+    // No positioned wrapper here: BudgetCard's .budget-light must resolve against AppLayout's root.
+    // Content blocks are `relative z-10` so they paint above the light.
+    <div className="p-4 pb-12 sm:p-8 sm:pb-24 max-w-2xl mx-auto space-y-6">
+      <header className="relative z-10 flex items-baseline justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Dashboard</h1>
+        <p className="text-sm text-muted">{format(now, 'MMMM yyyy')}</p>
       </header>
 
       {loading ? (
-        <div className="space-y-3">
+        <div className="relative z-10 space-y-3">
           <CardSkeleton />
           <div className="grid grid-cols-2 gap-3">
             <CardSkeleton />
@@ -107,9 +102,9 @@ export function DashboardPage() {
           </div>
         </div>
       ) : (
-        <section aria-label="Spending overview" className="space-y-3">
+        <section aria-label="Spending overview" className="space-y-6">
           <BudgetCard spent={totalThisMonth} budget={budget?.total_budget || 0} />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="relative z-10 grid grid-cols-2 gap-x-4 gap-y-5 border-y border-dark-border py-5">
             <SpentCard total={totalToday} label="Today" />
             <SpentCard total={totalThisWeek} label="This week" />
             <SpentCard total={avgDailySpend} label="Daily average" />
@@ -118,18 +113,18 @@ export function DashboardPage() {
         </section>
       )}
 
-      <section aria-labelledby="recent-heading">
+      <section aria-labelledby="recent-heading" className="relative z-10">
         <div className="flex items-center justify-between mb-2">
-          <h2 id="recent-heading" className="text-base font-semibold text-slate-100">Recent expenses</h2>
+          <h2 id="recent-heading" className="text-lg font-semibold tracking-tight text-ink">Recent expenses</h2>
           <Link
             to="/expenses"
-            className="flex items-center gap-1 py-2 text-sm font-medium text-teal-300 hover:text-teal-200 transition-colors"
+            className="inline-flex items-center justify-end min-h-11 min-w-11 -my-2 text-sm font-medium text-accent hover:text-ink transition-colors"
           >
-            View all <ArrowRight size={14} aria-hidden />
+            View all
           </Link>
         </div>
         {loading ? <ListSkeleton /> : <ExpenseList expenses={recentExpenses} onUpdate={refetch} />}
       </section>
-    </motion.div>
+    </div>
   )
 }

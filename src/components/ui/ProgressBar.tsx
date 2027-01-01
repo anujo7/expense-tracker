@@ -10,9 +10,9 @@ export function ProgressBar({ value, max, className = '', showLabel = false }: P
   const overBudget = value > max && max > 0
 
   const getColor = () => {
-    if (overBudget) return 'bg-red-500'
-    if (percentage > 80) return 'bg-amber-500'
-    return 'bg-teal-400'
+    if (overBudget) return 'bg-red-300'
+    if (percentage > 80) return 'bg-amber-400'
+    return 'bg-accent'
   }
 
   return (
@@ -23,7 +23,7 @@ export function ProgressBar({ value, max, className = '', showLabel = false }: P
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(percentage)}
-        className="w-full h-2.5 bg-slate-700/60 rounded-full overflow-hidden"
+        className="w-full h-2.5 bg-dark-border rounded-full overflow-hidden"
       >
         <div
           className={`h-full rounded-full transition-all duration-500 ${getColor()}`}
@@ -31,9 +31,9 @@ export function ProgressBar({ value, max, className = '', showLabel = false }: P
         />
       </div>
       {showLabel && (
-        <div className="flex justify-between mt-1.5 text-xs text-slate-400">
+        <div className="flex justify-between mt-1.5 text-xs text-muted">
           <span>{Math.round(percentage)}% used</span>
-          {overBudget && <span className="text-red-400 font-medium">Over budget!</span>}
+          {overBudget && <span className="text-red-300 font-medium">Over budget!</span>}
         </div>
       )}
     </div>

@@ -21,7 +21,8 @@ export function CategoryIcon({ icon, color, size = 20, className = '' }: Categor
         height: size + 16,
       }}
     >
-      <IconComponent size={size} style={{ color }} />
+      {/* Lightened so dark category colours still read on the dark cards. */}
+      <IconComponent size={size} style={{ color: `color-mix(in oklab, ${color} 75%, white)` }} />
     </div>
   )
 }

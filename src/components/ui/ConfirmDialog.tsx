@@ -8,6 +8,7 @@ interface ConfirmDialogProps {
   title: string
   message: string
   confirmLabel?: string
+  confirmVariant?: 'primary' | 'danger'
   loading?: boolean
 }
 
@@ -18,16 +19,17 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Delete',
+  confirmVariant = 'danger',
   loading,
 }: ConfirmDialogProps) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title}>
-      <p className="text-slate-300 mb-6">{message}</p>
+      <p className="text-zinc-200 mb-6">{message}</p>
       <div className="flex gap-3 justify-end">
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="danger" onClick={onConfirm} loading={loading}>
+        <Button variant={confirmVariant} onClick={onConfirm} loading={loading}>
           {confirmLabel}
         </Button>
       </div>

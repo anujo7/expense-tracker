@@ -60,16 +60,16 @@ export function AuthForm() {
   }
 
   return (
-    <main className="min-h-dvh bg-dark-bg flex items-center justify-center p-5 text-slate-100">
+    <main className="min-h-dvh bg-dark-bg flex items-center justify-center p-5 text-ink">
       <section className="w-full max-w-sm space-y-6">
         <header className="text-center">
-          <Wallet size={32} className="mx-auto mb-3 text-teal-300" aria-hidden />
-          <h1 className="text-2xl font-semibold">Expense Tracker</h1>
-          <p className="text-sm text-slate-300 mt-1">
+          <Wallet size={32} className="mx-auto mb-3 text-accent" aria-hidden />
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Expense Tracker</h1>
+          <p className="text-sm text-muted mt-1">
             {recovering ? 'Set a new password' : isSignUp ? 'Create your account' : 'Sign in to your account'}
           </p>
         </header>
-        <form onSubmit={handleSubmit} className="space-y-4 bg-dark-card border border-dark-border rounded-2xl p-6">
+        <form onSubmit={handleSubmit} className="space-y-4">
           {!recovering && (
             <Input
               label="Email"
@@ -81,7 +81,7 @@ export function AuthForm() {
             />
           )}
           <Input
-            label={recovering ? 'New Password' : 'Password'}
+            label={recovering ? 'New password' : 'Password'}
             type="password"
             placeholder="••••••••"
             value={password}
@@ -93,21 +93,21 @@ export function AuthForm() {
               type="button"
               onClick={handleForgot}
               disabled={loading}
-              className="text-xs text-violet-400 hover:text-violet-300 transition-colors"
+              className="min-h-11 -mt-2 text-sm text-accent hover:text-ink transition-colors"
             >
               Forgot password?
             </button>
           )}
           <Button type="submit" loading={loading} className="w-full" size="lg">
-            {recovering ? 'Update Password' : isSignUp ? 'Create Account' : 'Sign In'}
+            {recovering ? 'Update password' : isSignUp ? 'Create account' : 'Sign in'}
           </Button>
         </form>
 
-        {!recovering && <p className="text-center text-sm text-slate-300">
+        {!recovering && <p className="text-center text-sm text-muted">
           {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
           <button
             onClick={() => setIsSignUp(!isSignUp)}
-            className="text-violet-400 hover:text-violet-300 transition-colors font-medium"
+            className="min-h-11 px-1 text-accent hover:text-ink transition-colors font-medium"
           >
             {isSignUp ? 'Sign in' : 'Sign up'}
           </button>

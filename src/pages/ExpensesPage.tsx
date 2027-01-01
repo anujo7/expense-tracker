@@ -80,83 +80,83 @@ export function ExpensesPage() {
 
   if (loadError) return <LoadError />
 
+  const field = 'w-full bg-dark-bg border border-zinc-500 rounded-xl px-3 text-ink focus:border-accent transition-colors'
+
   return (
-    <motion.div
-      className="p-4 sm:p-8 max-w-2xl mx-auto space-y-4"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.4 }}
-    >
-      <div className="flex items-center justify-between">
+    <div className="p-4 sm:p-8 max-w-2xl mx-auto space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
-          <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white/90 to-white/50">
-            Expenses
-          </h1>
-          <p className="text-sm text-white/30">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Expenses</h1>
+          <p className="text-sm text-muted">
             {filteredExpenses.length} of {expenses.length} expenses · {formatINR(total)}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" onClick={handleExport}>
-            <Download size={14} />
+            <Download size={14} aria-hidden />
             Export
           </Button>
           <Button
             variant={showFilters ? 'primary' : 'secondary'}
             size="sm"
+            aria-expanded={showFilters}
             onClick={() => setShowFilters(!showFilters)}
           >
-            <Filter size={14} />
+            <Filter size={14} aria-hidden />
             Filter
           </Button>
         </div>
       </div>
 
       <div className="relative">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
+        <Search size={16} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input
           type="text"
+          aria-label="Search expenses"
           placeholder="Search by note, category, or amount..."
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
-          className="w-full backdrop-blur-xl bg-white/[0.03] border border-white/[0.08] rounded-xl pl-9 pr-4 py-2.5 text-sm text-white/90 placeholder:text-white/20 focus:outline-none focus:border-violet-500/50 transition-all duration-200"
+          className={`${field} pl-10 pr-4 placeholder:text-muted`}
         />
       </div>
 
       {showFilters && (
         <motion.div
-          className="backdrop-blur-xl bg-white/[0.05] border border-white/[0.09] rounded-xl p-4 space-y-3"
+          className="bg-dark-card border border-dark-border rounded-2xl p-4 space-y-3"
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
         >
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-white/30 mb-1">From</label>
+              <label htmlFor="filter-from" className="block text-sm text-zinc-200 mb-1">From</label>
               <input
+                id="filter-from"
                 type="date"
                 value={startDate}
                 onChange={e => setStartDate(e.target.value)}
-                className="w-full backdrop-blur-xl bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 text-sm text-white/90 focus:outline-none focus:border-violet-500/50 transition-all duration-200"
+                className={field}
               />
             </div>
             <div>
-              <label className="block text-xs text-white/30 mb-1">To</label>
+              <label htmlFor="filter-to" className="block text-sm text-zinc-200 mb-1">To</label>
               <input
+                id="filter-to"
                 type="date"
                 value={endDate}
                 onChange={e => setEndDate(e.target.value)}
-                className="w-full backdrop-blur-xl bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 text-sm text-white/90 focus:outline-none focus:border-violet-500/50 transition-all duration-200"
+                className={field}
               />
             </div>
           </div>
           <div>
-            <label className="block text-xs text-white/30 mb-1">Category</label>
+            <label htmlFor="filter-category" className="block text-sm text-zinc-200 mb-1">Category</label>
             <select
+              id="filter-category"
               value={categoryFilter}
               onChange={e => setCategoryFilter(e.target.value)}
-              className="w-full backdrop-blur-xl bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 text-sm text-white/90 focus:outline-none focus:border-violet-500/50 transition-all duration-200"
+              className={field}
             >
-              <option value="">All Categories</option>
+              <option value="">All categories</option>
               {categories.map(cat => (
                 <option key={cat.id} value={cat.id}>
                   {cat.name}
@@ -173,6 +173,6 @@ export function ExpensesPage() {
       )}
 
       {loading ? <ListSkeleton count={8} /> : <ExpenseList expenses={filteredExpenses} onUpdate={refetch} />}
-    </motion.div>
+    </div>
   )
 }
