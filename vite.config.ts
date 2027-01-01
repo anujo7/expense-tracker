@@ -47,6 +47,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        globIgnores: ['**/FriendsScene-*.js'], // three.js: sign-in page only
       },
     }),
   ],
